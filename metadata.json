@@ -1,0 +1,8 @@
+{
+  "name": "Sri Srinivasa Hostel Management",
+  "description": "Commercial-grade multi-platform hostel management system for Sri Srinivasa Boys Hostel, Dilsukhnagar, Hyderabad.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

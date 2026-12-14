@@ -1,0 +1,38 @@
+{
+  "name": "@hms/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sri Srinivasa Boys Hostel Windows Desktop Application (Electron + React + SQLite)",
+  "main": "dist-electron/main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=5174",
+    "build": "tsc && vite build",
+    "package:win": "npm run build && electron-builder --win --x64",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hms/database": "workspace:*",
+    "@hms/shared": "workspace:*",
+    "@hms/sync-engine": "workspace:*",
+    "@hms/ui": "workspace:*",
+    "@hms/validation": "workspace:*",
+    "better-sqlite3": "^11.8.1",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "recharts": "^2.15.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "electron": "^34.2.0",
+    "electron-builder": "^25.1.8",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  }
+}

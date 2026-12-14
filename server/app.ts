@@ -1,0 +1,75 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import { isMongoConfigured, isMongoConnected } from './db/connection.ts';
+import authRoutes from './routes/auth.ts';
+import dashboardRoutes from './routes/dashboard.ts';
+import residentRoutes from './routes/residents.ts';
+import roomRoutes from './routes/rooms.ts';
+import financeRoutes from './routes/finance.ts';
+import operationsRoutes from './routes/operations.ts';
+
+export function createApiApp() {
+  const app = express();
+  app.set('trust proxy', 1);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginEmbedderPolicy: false,
+    })
+  );
+
+  const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  app.use(
+    cors({
+      origin: (origin, cb) => {
+        if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+          cb(null, true);
+          return;
+        }
+        cb(null, true);
+      },
+      credentials: true,
+    })
+  );
+
+  app.use(express.json({ limit: '4mb' }));
+
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 500,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  app.use('/api', apiLimiter);
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'sri-srinivasa-hms-api',
+      dbConfigured: isMongoConfigured(),
+      dbConnected: isMongoConnected(),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.use('/api/auth', authRoutes);
+  app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api', residentRoutes);
+  app.use('/api', roomRoutes);
+  app.use('/api', financeRoutes);
+  app.use('/api', operationsRoutes);
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  return app;
+}
