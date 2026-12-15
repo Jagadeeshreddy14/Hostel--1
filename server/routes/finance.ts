@@ -14,11 +14,13 @@ import { runInTransaction } from '../db/connection.ts';
 import { requireDatabase } from '../middleware/requireDb.ts';
 import {
   requireAuth,
+  requirePermissions,
   requireRoles,
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
 import { parsePagination, validateBody } from '../middleware/validate.ts';
 import { recordAuditLog } from '../services/audit.ts';
+import { resolveResidentSelfId } from '../services/roomOccupancy.ts';
 
 const router = Router();
 router.use(requireDatabase, requireAuth);
@@ -48,7 +50,17 @@ const CreateExpenseSchema = z.object({
 router.get('/payments', async (req: AuthenticatedRequest, res) => {
   try {
     const { page, limit, skip, search } = parsePagination(req.query);
-    const filter: Record<string, unknown> = { hostelId: req.scopedHostelId };
+    const hostelId = req.scopedHostelId!;
+    const filter: Record<string, unknown> = { hostelId };
+
+    if (req.auth!.roleName === 'RESIDENT') {
+      const selfId = await resolveResidentSelfId(req.auth!, hostelId);
+      if (!selfId) {
+        res.json({ items: [], pagination: { page: 1, limit, total: 0, totalPages: 1 } });
+        return;
+      }
+      filter.residentId = selfId;
+    }
 
     if (typeof req.query.status === 'string' && req.query.status) {
       filter.verificationStatus = req.query.status;
@@ -93,13 +105,24 @@ router.get('/payments', async (req: AuthenticatedRequest, res) => {
 
 router.post(
   '/payments',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'ACCOUNTANT', 'RECEPTIONIST', 'RESIDENT'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'ACCOUNTANT', 'RECEPTIONIST', 'RESIDENT'),
+  requirePermissions('payments:submit'),
   validateBody(CreatePaymentSchema),
   async (req: AuthenticatedRequest, res) => {
     try {
       const payload = req.body as z.infer<typeof CreatePaymentSchema>;
       const hostelId = req.scopedHostelId!;
       const organizationId = req.auth!.organizationId;
+
+      if (req.auth!.roleName === 'RESIDENT') {
+        const selfId = await resolveResidentSelfId(req.auth!, hostelId);
+        if (!selfId || String(payload.residentId) !== selfId) {
+          res.status(403).json({
+            error: 'Forbidden: Residents can only submit rent payments for their own resident profile.',
+          });
+          return;
+        }
+      }
 
       if (payload.idempotencyKey) {
         const duplicate = await Payment.findOne({
@@ -156,7 +179,8 @@ router.post(
 
 router.post(
   '/payments/:id/approve',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'ACCOUNTANT'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'ACCOUNTANT'),
+  requirePermissions('payments:approve'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const hostelId = req.scopedHostelId!;
@@ -222,7 +246,8 @@ router.post(
 
 router.post(
   '/payments/:id/reject',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'ACCOUNTANT'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'ACCOUNTANT'),
+  requirePermissions('payments:approve'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const payment = await Payment.findOneAndUpdate(
@@ -258,7 +283,7 @@ router.post(
   }
 );
 
-router.get('/expenses', async (req: AuthenticatedRequest, res) => {
+router.get('/expenses', requirePermissions('expenses:read'), async (req: AuthenticatedRequest, res) => {
   try {
     const { page, limit, skip, search } = parsePagination(req.query);
     const filter: Record<string, unknown> = { hostelId: req.scopedHostelId };
@@ -288,7 +313,8 @@ router.get('/expenses', async (req: AuthenticatedRequest, res) => {
 
 router.post(
   '/expenses',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'ACCOUNTANT', 'MANAGER'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'ACCOUNTANT', 'HOSTEL_MANAGER'),
+  requirePermissions('expenses:write'),
   validateBody(CreateExpenseSchema),
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -324,7 +350,7 @@ router.post(
   }
 );
 
-router.get('/reports', async (req: AuthenticatedRequest, res) => {
+router.get('/reports', requirePermissions('reports:view'), async (req: AuthenticatedRequest, res) => {
   try {
     const hostelObjectId = new mongoose.Types.ObjectId(req.scopedHostelId!);
 

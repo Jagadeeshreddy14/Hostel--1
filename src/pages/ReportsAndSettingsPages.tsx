@@ -10,10 +10,13 @@ import { Input, Label } from '../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Phase1BlueprintModal } from '../components/Phase1BlueprintModal';
+import { useAuth } from '../context/AuthContext';
 
 const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
 
 export const FoodManagementPage: React.FC = () => {
+  const { hasPermission } = useAuth();
+  const canEditMenu = hasPermission('food:write');
   const queryClient = useQueryClient();
   const [editDay, setEditDay] = useState<string | null>(null);
   const [menuForm, setMenuForm] = useState({ breakfast: '', lunch: '', snacks: '', dinner: '' });
@@ -58,7 +61,7 @@ export const FoodManagementPage: React.FC = () => {
                 <TableHead>Lunch</TableHead>
                 <TableHead>Snacks</TableHead>
                 <TableHead>Dinner</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                {canEditMenu && <TableHead className="text-right">Action</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -71,23 +74,25 @@ export const FoodManagementPage: React.FC = () => {
                     <TableCell>{entry?.lunch || '—'}</TableCell>
                     <TableCell>{entry?.snacks || '—'}</TableCell>
                     <TableCell>{entry?.dinner || '—'}</TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setMenuForm({
-                            breakfast: entry?.breakfast || '',
-                            lunch: entry?.lunch || '',
-                            snacks: entry?.snacks || '',
-                            dinner: entry?.dinner || '',
-                          });
-                          setEditDay(day);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                    </TableCell>
+                    {canEditMenu && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setMenuForm({
+                              breakfast: entry?.breakfast || '',
+                              lunch: entry?.lunch || '',
+                              snacks: entry?.snacks || '',
+                              dinner: entry?.dinner || '',
+                            });
+                            setEditDay(day);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}
@@ -250,37 +255,114 @@ export const SettingsPage: React.FC = () => {
     queryKey: ['settings'],
     queryFn: () =>
       apiGet<{
-        hostel: { name: string; location: string; capacity: number; upiId: string; upiDisplayName: string } | null;
-        recentAudits: Array<{ _id: string; action: string; actorRole: string; entityType: string; createdAt: string }>;
+        hostel: {
+          _id: string;
+          name: string;
+          location: string;
+          capacity: number;
+          operatingSettings?: {
+            receptionHours?: string;
+            staffOperatingHours?: string;
+            visitorTimings?: string;
+            emergencyContacts?: Array<{ label: string; phone: string }>;
+            notificationPreferences?: {
+              rentReminders?: boolean;
+              paymentAlerts?: boolean;
+              maintenanceAlerts?: boolean;
+              visitorAlerts?: boolean;
+            };
+            rentReminderSettings?: {
+              enabled?: boolean;
+              daysBeforeDue?: number;
+              repeatIntervalDays?: number;
+            };
+            currency?: string;
+            dateFormat?: string;
+            timezone?: string;
+          };
+        } | null;
+        recentAudits: Array<{
+          _id: string;
+          action: string;
+          actorRole: string;
+          resource?: string;
+          entityType?: string;
+          timestamp?: string;
+          createdAt: string;
+        }>;
       }>('/api/settings'),
   });
 
-  const [form, setForm] = useState({ name: '', location: '', capacity: '150', upiId: '', upiDisplayName: '' });
+  const [form, setForm] = useState({
+    receptionHours: '07:00 AM - 10:00 PM',
+    staffOperatingHours: '06:00 AM - 10:30 PM',
+    visitorTimings: '09:00 AM - 08:00 PM',
+    emergencyContacts: [{ label: 'Hostel Warden Desk', phone: '9876543210' }],
+    rentReminders: true,
+    paymentAlerts: true,
+    maintenanceAlerts: true,
+    visitorAlerts: true,
+    reminderEnabled: true,
+    daysBeforeDue: '3',
+    repeatIntervalDays: '2',
+    currency: 'INR',
+    dateFormat: 'DD-MM-YYYY',
+    timezone: 'Asia/Kolkata',
+  });
   const [initialized, setInitialized] = useState(false);
 
   if (settingsQuery.data?.hostel && !initialized) {
+    const op = settingsQuery.data.hostel.operatingSettings;
     setForm({
-      name: settingsQuery.data.hostel.name,
-      location: settingsQuery.data.hostel.location,
-      capacity: String(settingsQuery.data.hostel.capacity),
-      upiId: settingsQuery.data.hostel.upiId || '',
-      upiDisplayName: settingsQuery.data.hostel.upiDisplayName || '',
+      receptionHours: op?.receptionHours || '07:00 AM - 10:00 PM',
+      staffOperatingHours: op?.staffOperatingHours || '06:00 AM - 10:30 PM',
+      visitorTimings: op?.visitorTimings || '09:00 AM - 08:00 PM',
+      emergencyContacts:
+        op?.emergencyContacts && op.emergencyContacts.length > 0
+          ? op.emergencyContacts
+          : [{ label: 'Hostel Warden Desk', phone: '9876543210' }],
+      rentReminders: op?.notificationPreferences?.rentReminders ?? true,
+      paymentAlerts: op?.notificationPreferences?.paymentAlerts ?? true,
+      maintenanceAlerts: op?.notificationPreferences?.maintenanceAlerts ?? true,
+      visitorAlerts: op?.notificationPreferences?.visitorAlerts ?? true,
+      reminderEnabled: op?.rentReminderSettings?.enabled ?? true,
+      daysBeforeDue: String(op?.rentReminderSettings?.daysBeforeDue ?? 3),
+      repeatIntervalDays: String(op?.rentReminderSettings?.repeatIntervalDays ?? 2),
+      currency: op?.currency || 'INR',
+      dateFormat: op?.dateFormat || 'DD-MM-YYYY',
+      timezone: op?.timezone || 'Asia/Kolkata',
     });
     setInitialized(true);
   }
 
   const updateMutation = useMutation({
     mutationFn: () =>
-      apiSend('/api/settings/hostel', 'PUT', {
-        name: form.name,
-        location: form.location,
-        capacity: Number(form.capacity),
-        upiId: form.upiId,
-        upiDisplayName: form.upiDisplayName,
+      apiSend(`/api/hostels/${settingsQuery.data?.hostel?._id}`, 'PATCH', {
+        operatingSettings: {
+          receptionHours: form.receptionHours,
+          staffOperatingHours: form.staffOperatingHours,
+          visitorTimings: form.visitorTimings,
+          emergencyContacts: form.emergencyContacts.filter((c) => c.label.trim() && c.phone.trim()),
+          notificationPreferences: {
+            rentReminders: form.rentReminders,
+            paymentAlerts: form.paymentAlerts,
+            maintenanceAlerts: form.maintenanceAlerts,
+            visitorAlerts: form.visitorAlerts,
+          },
+          rentReminderSettings: {
+            enabled: form.reminderEnabled,
+            daysBeforeDue: Number(form.daysBeforeDue) || 3,
+            repeatIntervalDays: Number(form.repeatIntervalDays) || 2,
+          },
+          currency: form.currency,
+          dateFormat: form.dateFormat,
+          timezone: form.timezone,
+        },
       }),
     onSuccess: () => {
-      toast.success('Hostel settings saved and audited.');
+      toast.success('Working hours and general settings saved.');
       void queryClient.invalidateQueries({ queryKey: ['settings'] });
+      void queryClient.invalidateQueries({ queryKey: ['hostels'] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Save failed.'),
   });
@@ -300,40 +382,212 @@ export const SettingsPage: React.FC = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Hostel &amp; UPI Payment Configuration</CardTitle>
-          <CardDescription>Changes are logged to the MongoDB AuditLog collection</CardDescription>
+          <CardTitle>Working Hours, Reminders &amp; Regional Settings</CardTitle>
+          <CardDescription>
+            Configure hostel desk hours, visitor schedules, emergency contacts, rent reminder automation, and localization.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={(e) => { e.preventDefault(); updateMutation.mutate(); }} className="space-y-4 max-w-xl">
-            <div className="space-y-1.5"><Label>Hostel Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5"><Label>Location</Label><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></div>
-              <div className="space-y-1.5"><Label>Bed Capacity</Label><Input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateMutation.mutate();
+            }}
+            className="space-y-6"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>Reception Working Hours</Label>
+                <Input
+                  value={form.receptionHours}
+                  onChange={(e) => setForm({ ...form, receptionHours: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Staff Operating Hours</Label>
+                <Input
+                  value={form.staffOperatingHours}
+                  onChange={(e) => setForm({ ...form, staffOperatingHours: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Visitor Timings</Label>
+                <Input
+                  value={form.visitorTimings}
+                  onChange={(e) => setForm({ ...form, visitorTimings: e.target.value })}
+                />
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5"><Label>UPI ID</Label><Input placeholder="hostel@upi" value={form.upiId} onChange={(e) => setForm({ ...form, upiId: e.target.value })} /></div>
-              <div className="space-y-1.5"><Label>UPI Display Name</Label><Input value={form.upiDisplayName} onChange={(e) => setForm({ ...form, upiDisplayName: e.target.value })} /></div>
+
+            <div className="space-y-2 border-t border-slate-200 pt-4">
+              <div className="flex items-center justify-between">
+                <Label>Emergency Contact Numbers</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      emergencyContacts: [...prev.emergencyContacts, { label: '', phone: '' }],
+                    }))
+                  }
+                >
+                  Add Contact
+                </Button>
+              </div>
+              <div className="space-y-2">
+                {form.emergencyContacts.map((c, idx) => (
+                  <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+                    <Input
+                      className="sm:col-span-3"
+                      placeholder="Label (e.g. Warden / Ambulance / Security)"
+                      value={c.label}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          emergencyContacts: prev.emergencyContacts.map((row, i) =>
+                            i === idx ? { ...row, label: e.target.value } : row
+                          ),
+                        }))
+                      }
+                    />
+                    <Input
+                      className="sm:col-span-2 font-mono"
+                      placeholder="Phone number"
+                      value={c.phone}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          emergencyContacts: prev.emergencyContacts.map((row, i) =>
+                            i === idx ? { ...row, phone: e.target.value } : row
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
-            <Button type="submit" variant="emerald" disabled={updateMutation.isPending}>Save Configuration</Button>
+
+            <div className="grid grid-cols-1 gap-6 border-t border-slate-200 pt-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Notification Preferences</Label>
+                <div className="grid grid-cols-1 gap-2">
+                  {[
+                    { key: 'rentReminders', label: 'Automated Monthly Rent Due Alerts' },
+                    { key: 'paymentAlerts', label: 'Payment Verification Notifications' },
+                    { key: 'maintenanceAlerts', label: 'Maintenance Ticket Status Alerts' },
+                    { key: 'visitorAlerts', label: 'Visitor Check-In / Check-Out Logs' },
+                  ].map((item) => (
+                    <label
+                      key={item.key}
+                      className="flex items-center gap-2 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(form[item.key as keyof typeof form])}
+                        onChange={(e) =>
+                          setForm((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                        }
+                        className="accent-[#059669]"
+                      />
+                      <span>{item.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Label>Rent Reminder Schedule</Label>
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.reminderEnabled}
+                    onChange={(e) => setForm({ ...form, reminderEnabled: e.target.checked })}
+                    className="accent-[#059669]"
+                  />
+                  <span>Enable automated pre-due rent reminders</span>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>Days Before Due</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={15}
+                      value={form.daysBeforeDue}
+                      onChange={(e) => setForm({ ...form, daysBeforeDue: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Repeat Interval (Days)</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={15}
+                      value={form.repeatIntervalDays}
+                      onChange={(e) => setForm({ ...form, repeatIntervalDays: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>Default Currency</Label>
+                <Input value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Date Format</Label>
+                <Input value={form.dateFormat} onChange={(e) => setForm({ ...form, dateFormat: e.target.value })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Time Zone</Label>
+                <Input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button type="submit" variant="emerald" disabled={updateMutation.isPending}>
+                {updateMutation.isPending ? 'Saving...' : 'Save General Settings'}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Recent Financial &amp; Administrative Audit Logs</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Recent Administrative &amp; Configuration Audit Logs</CardTitle>
+        </CardHeader>
         <CardContent className="p-0">
           <Table>
-            <TableHeader><TableRow><TableHead>Action</TableHead><TableHead>Role</TableHead><TableHead>Entity</TableHead><TableHead>Timestamp</TableHead></TableRow></TableHeader>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Action</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Resource</TableHead>
+                <TableHead>Timestamp</TableHead>
+              </TableRow>
+            </TableHeader>
             <TableBody>
               {(settingsQuery.data?.recentAudits.length ?? 0) === 0 ? (
-                <TableRow><TableCell colSpan={4} className="py-8 text-center text-slate-500">No audit entries yet.</TableCell></TableRow>
+                <TableRow>
+                  <TableCell colSpan={4} className="py-8 text-center text-slate-500">
+                    No audit entries yet.
+                  </TableCell>
+                </TableRow>
               ) : (
                 settingsQuery.data?.recentAudits.map((a) => (
                   <TableRow key={a._id}>
                     <TableCell className="font-mono text-xs text-[#0B1F3A]">{a.action}</TableCell>
                     <TableCell>{a.actorRole}</TableCell>
-                    <TableCell>{a.entityType}</TableCell>
-                    <TableCell className="tabular-nums">{formatDateShort(a.createdAt)}</TableCell>
+                    <TableCell>{a.resource || a.entityType || 'System'}</TableCell>
+                    <TableCell className="tabular-nums">
+                      {formatDateShort(a.timestamp || a.createdAt)}
+                    </TableCell>
                   </TableRow>
                 ))
               )}

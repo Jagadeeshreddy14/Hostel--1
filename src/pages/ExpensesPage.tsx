@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAuth } from '../context/AuthContext';
 import { apiGet, apiSend } from '../lib/apiClient';
 import { formatDateShort, formatINR } from '../lib/utils';
 import { Button } from '../components/ui/button';
@@ -25,6 +26,8 @@ interface ExpensesResponse {
 
 export const ExpensesPage: React.FC = () => {
   const queryClient = useQueryClient();
+  const { hasPermission } = useAuth();
+  const canWrite = hasPermission('expenses:write');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [open, setOpen] = useState(false);
@@ -94,10 +97,12 @@ export const ExpensesPage: React.FC = () => {
           </SelectField>
         </div>
 
-        <Button variant="emerald" onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Add Expense
-        </Button>
+        {canWrite && (
+          <Button variant="emerald" onClick={() => setOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Add Expense
+          </Button>
+        )}
       </div>
 
       <Card>

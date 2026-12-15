@@ -9,6 +9,7 @@ import { Card, CardContent } from '../components/ui/card';
 import { Input, Label, SelectField } from '../components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { useAuth } from '../context/AuthContext';
 
 export const StaffPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -253,6 +254,9 @@ export const AttendancePage: React.FC = () => {
 };
 
 export const MaintenancePage: React.FC = () => {
+  const { user, hasPermission } = useAuth();
+  const isResidentRole = (user?.roleName || user?.role) === 'RESIDENT';
+  const canManageStatus = !isResidentRole && hasPermission('maintenance:write');
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('');
   const [open, setOpen] = useState(false);
@@ -305,7 +309,7 @@ export const MaintenancePage: React.FC = () => {
         </SelectField>
         <Button variant="emerald" onClick={() => setOpen(true)}>
           <Plus className="h-4 w-4" />
-          Log Maintenance
+          {isResidentRole ? 'Raise Complaint' : 'Log Maintenance'}
         </Button>
       </div>
       <Card>
@@ -318,13 +322,13 @@ export const MaintenancePage: React.FC = () => {
                 <TableHead>Priority</TableHead>
                 <TableHead>Reported</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                {canManageStatus && <TableHead className="text-right">Action</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {(maintQuery.data?.items.length ?? 0) === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-slate-500">
+                  <TableCell colSpan={canManageStatus ? 6 : 5} className="py-10 text-center text-slate-500">
                     No maintenance tickets logged.
                   </TableCell>
                 </TableRow>
@@ -336,22 +340,24 @@ export const MaintenancePage: React.FC = () => {
                     <TableCell>{t.priority}</TableCell>
                     <TableCell className="tabular-nums">{formatDateShort(t.reportedAt)}</TableCell>
                     <TableCell className="font-medium">{t.status}</TableCell>
-                    <TableCell className="text-right">
-                      {t.status !== 'RESOLVED' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            updateStatus.mutate({
-                              id: t._id,
-                              status: t.status === 'OPEN' ? 'IN_PROGRESS' : 'RESOLVED',
-                            })
-                          }
-                        >
-                          {t.status === 'OPEN' ? 'Start Work' : 'Mark Resolved'}
-                        </Button>
-                      )}
-                    </TableCell>
+                    {canManageStatus && (
+                      <TableCell className="text-right">
+                        {t.status !== 'RESOLVED' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              updateStatus.mutate({
+                                id: t._id,
+                                status: t.status === 'OPEN' ? 'IN_PROGRESS' : 'RESOLVED',
+                              })
+                            }
+                          >
+                            {t.status === 'OPEN' ? 'Start Work' : 'Mark Resolved'}
+                          </Button>
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

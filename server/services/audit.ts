@@ -9,6 +9,7 @@ interface AuditInput {
   action: string;
   entityType: string;
   entityId: string;
+  deviceId?: string;
   details?: Record<string, unknown>;
   ipAddress?: string;
   session?: ClientSession | null;
@@ -17,13 +18,15 @@ interface AuditInput {
 export async function recordAuditLog(input: AuditInput): Promise<void> {
   try {
     const doc = new AuditLog({
+      userId: input.actorId,
       organizationId: input.organizationId,
       hostelId: input.hostelId,
-      actorId: input.actorId,
       actorRole: input.actorRole,
       action: input.action,
-      entityType: input.entityType,
-      entityId: input.entityId,
+      resource: input.entityType,
+      resourceId: input.entityId,
+      timestamp: new Date(),
+      deviceId: input.deviceId ?? '',
       details: input.details ?? {},
       ipAddress: input.ipAddress ?? '',
     });

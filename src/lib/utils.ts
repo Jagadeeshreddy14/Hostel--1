@@ -23,3 +23,21 @@ export function formatDateShort(value: string | Date | null | undefined): string
     year: 'numeric',
   });
 }
+
+export async function readImageAsDataUrl(file: File, maxBytes = 1_200_000): Promise<string> {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    throw new Error('Only PNG, JPEG, or WebP images are supported.');
+  }
+  if (file.size > maxBytes) {
+    throw new Error(`Image size must be under ${Math.round(maxBytes / 1024)} KB.`);
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Failed to read image file.'));
+    };
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.readAsDataURL(file);
+  });
+}

@@ -1,42 +1,67 @@
 import mongoose, { Schema, type InferSchemaType } from 'mongoose';
 
-const AuditLogSchema = new Schema(
+const SessionSchema = new Schema(
   {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
     hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
-    actorId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    deviceId: { type: String, required: true, trim: true, index: true },
+    refreshTokenHash: { type: String, required: true, index: true },
+    expiresAt: { type: Date, required: true, index: true },
+    revokedAt: { type: Date, default: null, index: true },
+    userAgent: { type: String, default: '', maxlength: 300 },
+    ipAddress: { type: String, default: '', maxlength: 64 },
+  },
+  { timestamps: true }
+);
+SessionSchema.index({ userId: 1, deviceId: 1, revokedAt: 1 });
+SessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+const DeviceSchema = new Schema(
+  {
+    deviceId: { type: String, required: true, trim: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    deviceName: { type: String, required: true, trim: true, maxlength: 140 },
+    deviceType: {
+      type: String,
+      enum: ['WINDOWS_DESKTOP', 'ANDROID_PWA', 'WEB'],
+      required: true,
+    },
+    lastSeenAt: { type: Date, default: Date.now, index: true },
+    lastSyncAt: { type: Date, default: null },
+    isTrusted: { type: Boolean, default: true, index: true },
+  },
+  { timestamps: true }
+);
+DeviceSchema.index({ userId: 1, deviceId: 1 }, { unique: true });
+DeviceSchema.index({ hostelId: 1, isTrusted: 1 });
+
+const AuditLogSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
     actorRole: { type: String, required: true },
-    action: { type: String, required: true, trim: true },
-    entityType: { type: String, required: true, trim: true },
-    entityId: { type: String, required: true, trim: true },
+    action: { type: String, required: true, trim: true, index: true },
+    resource: { type: String, required: true, trim: true },
+    resourceId: { type: String, required: true, trim: true },
+    timestamp: { type: Date, default: Date.now, index: true },
+    deviceId: { type: String, default: '' },
     details: { type: Schema.Types.Mixed, default: {} },
     ipAddress: { type: String, default: '' },
   },
   { timestamps: true }
 );
-AuditLogSchema.index({ hostelId: 1, createdAt: -1 });
-AuditLogSchema.index({ hostelId: 1, entityType: 1, entityId: 1 });
-
-const DeviceSchema = new Schema(
-  {
-    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
-    hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    deviceKey: { type: String, required: true, trim: true },
-    deviceName: { type: String, required: true, trim: true },
-    platform: { type: String, enum: ['WINDOWS_DESKTOP', 'ANDROID_PWA', 'WEB'], required: true },
-    lastSyncAt: { type: Date, default: null },
-    isActive: { type: Boolean, default: true },
-  },
-  { timestamps: true }
-);
-DeviceSchema.index({ hostelId: 1, deviceKey: 1 }, { unique: true });
+AuditLogSchema.index({ hostelId: 1, timestamp: -1 });
+AuditLogSchema.index({ hostelId: 1, resource: 1, resourceId: 1 });
 
 const SyncEventSchema = new Schema(
   {
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
     hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
-    deviceId: { type: Schema.Types.ObjectId, ref: 'Device', default: null },
+    deviceId: { type: String, default: '' },
     idempotencyKey: { type: String, required: true, trim: true },
     entityType: { type: String, required: true, trim: true },
     entityId: { type: String, default: '' },
@@ -50,10 +75,12 @@ const SyncEventSchema = new Schema(
 SyncEventSchema.index({ hostelId: 1, idempotencyKey: 1 }, { unique: true });
 SyncEventSchema.index({ hostelId: 1, syncedAt: -1 });
 
-export type AuditLogDoc = InferSchemaType<typeof AuditLogSchema>;
+export type SessionDoc = InferSchemaType<typeof SessionSchema>;
 export type DeviceDoc = InferSchemaType<typeof DeviceSchema>;
+export type AuditLogDoc = InferSchemaType<typeof AuditLogSchema>;
 export type SyncEventDoc = InferSchemaType<typeof SyncEventSchema>;
 
-export const AuditLog = mongoose.models.AuditLog || mongoose.model('AuditLog', AuditLogSchema);
+export const Session = mongoose.models.Session || mongoose.model('Session', SessionSchema);
 export const Device = mongoose.models.Device || mongoose.model('Device', DeviceSchema);
+export const AuditLog = mongoose.models.AuditLog || mongoose.model('AuditLog', AuditLogSchema);
 export const SyncEvent = mongoose.models.SyncEvent || mongoose.model('SyncEvent', SyncEventSchema);

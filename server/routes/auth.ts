@@ -1,12 +1,36 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { Hostel, Organization, Role, User, USER_ROLES } from '../models/index.ts';
+import {
+  Device,
+  Hostel,
+  Organization,
+  Role,
+  Session,
+  User,
+  USER_ROLES,
+} from '../models/index.ts';
+import {
+  ROLE_DEFAULT_PERMISSIONS,
+  ROLE_LABELS,
+  type UserRoleType,
+} from '../security/permissions.ts';
 import { requireDatabase } from '../middleware/requireDb.ts';
 import { validateBody } from '../middleware/validate.ts';
 import {
+  clearRefreshCookie,
+  getJwtAccessSecret,
+  hashOpaqueToken,
+  parseCookies,
+  REFRESH_COOKIE_NAME,
   requireAuth,
+  setRefreshCookie,
   signAccessToken,
+  verifyCookieCsrf,
+  type AccessTokenPayload,
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
 import { recordAuditLog } from '../services/audit.ts';
@@ -14,20 +38,176 @@ import { isMongoConfigured, isMongoConnected } from '../db/connection.ts';
 
 const router = Router();
 
-const SetupSchema = z.object({
-  fullName: z.string().trim().min(2).max(120),
-  email: z.string().trim().email(),
-  mobile: z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
-  password: z.string().min(8).max(128),
-  hostelName: z.string().trim().min(2).max(140).optional(),
-  location: z.string().trim().min(2).max(200).optional(),
-  capacity: z.number().int().min(10).max(5000).optional(),
+const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const ACCESS_EXPIRES_SECONDS = 15 * 60;
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many authentication attempts. Please try again in 15 minutes.' },
 });
 
-const LoginSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(1),
+const DeviceTypeEnum = z.enum(['WINDOWS_DESKTOP', 'ANDROID_PWA', 'WEB']);
+
+const SetupSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    fullName: z.string().trim().min(2).max(120).optional(),
+    email: z.string().trim().email(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number')
+      .optional(),
+    mobile: z
+      .string()
+      .trim()
+      .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number')
+      .optional(),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .max(128)
+      .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'Password must include both letters and numbers'),
+    hostelName: z.string().trim().min(2).max(140).optional(),
+    location: z.string().trim().min(2).max(200).optional(),
+    capacity: z.number().int().min(10).max(5000).optional(),
+    deviceId: z.string().trim().min(4).max(120).optional(),
+    deviceName: z.string().trim().min(2).max(140).optional(),
+    deviceType: DeviceTypeEnum.optional(),
+  })
+  .refine((v) => Boolean(v.name || v.fullName), {
+    message: 'Admin name is required',
+    path: ['name'],
+  })
+  .refine((v) => Boolean(v.phone || v.mobile), {
+    message: '10-digit mobile number is required',
+    path: ['phone'],
+  });
+
+const LoginSchema = z
+  .object({
+    identifier: z.string().trim().min(3).max(160).optional(),
+    email: z.string().trim().min(3).max(160).optional(),
+    password: z.string().min(1).max(128),
+    deviceId: z.string().trim().min(4).max(120).optional(),
+    deviceName: z.string().trim().min(2).max(140).optional(),
+    deviceType: DeviceTypeEnum.optional(),
+  })
+  .refine((v) => Boolean(v.identifier || v.email), {
+    message: 'Email or mobile number is required',
+    path: ['identifier'],
+  });
+
+const ChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z
+    .string()
+    .min(8, 'New password must be at least 8 characters')
+    .max(128)
+    .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'Password must include both letters and numbers'),
 });
+
+const ForgotPasswordSchema = z.object({
+  identifier: z.string().trim().min(3).max(160),
+});
+
+const ResetPasswordSchema = z.object({
+  token: z.string().trim().min(16).max(256),
+  newPassword: z
+    .string()
+    .min(8, 'New password must be at least 8 characters')
+    .max(128)
+    .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'Password must include both letters and numbers'),
+});
+
+function inferDeviceMetadata(req: {
+  headers: Record<string, string | string[] | undefined>;
+  body?: Record<string, unknown>;
+}) {
+  const rawDeviceId =
+    typeof req.body?.deviceId === 'string' && req.body.deviceId.trim().length >= 4
+      ? req.body.deviceId.trim()
+      : `web-${crypto.randomBytes(12).toString('hex')}`;
+  const rawType = req.body?.deviceType;
+  const deviceType: 'WINDOWS_DESKTOP' | 'ANDROID_PWA' | 'WEB' =
+    rawType === 'WINDOWS_DESKTOP' || rawType === 'ANDROID_PWA' || rawType === 'WEB'
+      ? rawType
+      : 'WEB';
+  const ua = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '';
+  const deviceName =
+    typeof req.body?.deviceName === 'string' && req.body.deviceName.trim().length >= 2
+      ? req.body.deviceName.trim().slice(0, 140)
+      : deviceType === 'WINDOWS_DESKTOP'
+      ? 'Windows Desktop Terminal'
+      : deviceType === 'ANDROID_PWA'
+      ? 'Android Mobile PWA'
+      : ua.includes('Windows')
+      ? 'Windows Web Browser'
+      : ua.includes('Android')
+      ? 'Android Web Browser'
+      : 'Web Console Browser';
+
+  return { deviceId: rawDeviceId, deviceName, deviceType, userAgent: ua.slice(0, 300) };
+}
+
+function normalizePhoneCandidate(raw: string): string | null {
+  const digits = raw.replace(/[\s\-+()]/g, '');
+  const trimmed = digits.startsWith('91') && digits.length === 12 ? digits.slice(2) : digits;
+  return /^[6-9]\d{9}$/.test(trimmed) ? trimmed : null;
+}
+
+function buildUserResponse(
+  user: {
+    _id: unknown;
+    name: string;
+    email: string;
+    phone: string;
+    role: string;
+    permissions?: string[];
+    organizationId: unknown;
+    primaryHostelId: unknown;
+    hostelIds?: unknown[];
+    emailVerified?: boolean;
+    phoneVerified?: boolean;
+  },
+  hostel: { _id?: unknown; name?: string; location?: string } | null | undefined,
+  deviceId: string
+) {
+  const role = user.role as UserRoleType;
+  const primaryHostelId = hostel?._id ? String(hostel._id) : String(user.primaryHostelId);
+  const perms = Array.isArray(user.permissions) ? [...user.permissions] : [];
+  if (role === 'RESIDENT' && perms.includes('resident:self_service') && !perms.includes('residents:read')) {
+    perms.push('residents:read');
+  }
+  return {
+    id: String(user._id),
+    name: user.name,
+    fullName: user.name,
+    email: user.email,
+    phone: user.phone,
+    role,
+    roleName: role,
+    roleLabel: ROLE_LABELS[role] ?? role,
+    permissions: perms,
+    organizationId: String(user.organizationId),
+    hostelId: primaryHostelId,
+    hostelIds:
+      Array.isArray(user.hostelIds) && user.hostelIds.length > 0
+        ? user.hostelIds.map((id) => String(id))
+        : [String(user.primaryHostelId)],
+    hostelName: hostel?.name || 'Sri Srinivasa Boys Hostel',
+    hostelLocation: hostel?.location || 'Dilsukhnagar, Hyderabad',
+    emailVerified: Boolean(user.emailVerified),
+    phoneVerified: Boolean(user.phoneVerified),
+    deviceId,
+  };
+}
 
 router.get('/bootstrap-status', async (_req, res) => {
   if (!isMongoConfigured() || !isMongoConnected()) {
@@ -65,23 +245,24 @@ router.post('/setup', requireDatabase, validateBody(SetupSchema), async (req, re
       return;
     }
 
-    const { fullName, email, mobile, password, hostelName, location, capacity } = req.body as z.infer<
-      typeof SetupSchema
-    >;
+    const body = req.body as z.infer<typeof SetupSchema>;
+    const adminName = (body.name || body.fullName || '').trim();
+    const adminPhone = (body.phone || body.mobile || '').trim();
+    const email = body.email.toLowerCase();
 
     const org = await Organization.create({
       name: process.env.DEFAULT_ORG_NAME?.trim() || 'Sri Srinivasa Hospitality Group',
       code: 'SSHG-HYD',
-      ownerEmail: email.toLowerCase(),
+      ownerEmail: email,
       plan: 'COMMERCIAL',
     });
 
     const hostel = await Hostel.create({
       organizationId: org._id,
       code: process.env.DEFAULT_HOSTEL_CODE?.trim() || 'SSBH-DILSUKHNAGAR',
-      name: hostelName || process.env.DEFAULT_HOSTEL_NAME?.trim() || 'Sri Srinivasa Boys Hostel',
-      location: location || process.env.DEFAULT_HOSTEL_LOCATION?.trim() || 'Dilsukhnagar, Hyderabad',
-      capacity: capacity || Number(process.env.DEFAULT_HOSTEL_CAPACITY || 150),
+      name: body.hostelName || process.env.DEFAULT_HOSTEL_NAME?.trim() || 'Sri Srinivasa Boys Hostel',
+      location: body.location || process.env.DEFAULT_HOSTEL_LOCATION?.trim() || 'Dilsukhnagar, Hyderabad',
+      capacity: body.capacity || Number(process.env.DEFAULT_HOSTEL_CAPACITY || 150),
     });
 
     const roleDocs = await Promise.all(
@@ -89,25 +270,54 @@ router.post('/setup', requireDatabase, validateBody(SetupSchema), async (req, re
         Role.create({
           organizationId: org._id,
           name: roleName,
-          permissions: roleName === 'SUPER_ADMIN' || roleName === 'HOSTEL_ADMIN' ? ['*'] : [roleName],
-          description: `${roleName} role for ${hostel.name}`,
+          permissions: ROLE_DEFAULT_PERMISSIONS[roleName],
+          description: `${ROLE_LABELS[roleName]} role for ${hostel.name}`,
         })
       )
     );
 
     const superAdminRole = roleDocs.find((r) => r.name === 'SUPER_ADMIN')!;
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(body.password, 12);
 
     const user = await User.create({
       organizationId: org._id,
-      hostelId: hostel._id,
+      hostelIds: [hostel._id],
+      primaryHostelId: hostel._id,
       roleId: superAdminRole._id,
-      roleName: 'SUPER_ADMIN',
-      fullName,
-      email: email.toLowerCase(),
-      mobile,
+      role: 'SUPER_ADMIN',
+      permissions: ROLE_DEFAULT_PERMISSIONS.SUPER_ADMIN,
+      name: adminName,
+      email,
+      phone: adminPhone,
       passwordHash,
+      isActive: true,
+      emailVerified: true,
+      phoneVerified: true,
       lastLoginAt: new Date(),
+    });
+
+    const { deviceId, deviceName, deviceType, userAgent } = inferDeviceMetadata(req);
+    await Device.create({
+      deviceId,
+      organizationId: org._id,
+      hostelId: hostel._id,
+      userId: user._id,
+      deviceName,
+      deviceType,
+      lastSeenAt: new Date(),
+      isTrusted: true,
+    });
+
+    const rawRefreshToken = crypto.randomBytes(48).toString('hex');
+    const sessionDoc = await Session.create({
+      userId: user._id,
+      organizationId: org._id,
+      hostelId: hostel._id,
+      deviceId,
+      refreshTokenHash: hashOpaqueToken(rawRefreshToken),
+      expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+      userAgent,
+      ipAddress: req.ip || '',
     });
 
     await recordAuditLog({
@@ -118,31 +328,26 @@ router.post('/setup', requireDatabase, validateBody(SetupSchema), async (req, re
       action: 'INITIAL_HOSTEL_SETUP',
       entityType: 'Hostel',
       entityId: String(hostel._id),
+      deviceId,
       details: { hostelName: hostel.name, capacity: hostel.capacity },
       ipAddress: req.ip || '',
     });
 
+    setRefreshCookie(req, res, rawRefreshToken, REFRESH_TTL_MS);
+
     const token = signAccessToken({
       userId: String(user._id),
+      sessionId: String(sessionDoc._id),
+      deviceId,
       organizationId: String(org._id),
-      hostelId: String(hostel._id),
-      roleName: 'SUPER_ADMIN',
-      fullName: user.fullName,
-      email: user.email,
     });
 
     res.status(201).json({
       token,
-      user: {
-        id: String(user._id),
-        fullName: user.fullName,
-        email: user.email,
-        roleName: user.roleName,
-        organizationId: String(org._id),
-        hostelId: String(hostel._id),
-        hostelName: hostel.name,
-        hostelLocation: hostel.location,
-      },
+      expiresInSeconds: ACCESS_EXPIRES_SECONDS,
+      deviceId,
+      ...(deviceType === 'WINDOWS_DESKTOP' ? { refreshToken: rawRefreshToken } : {}),
+      user: buildUserResponse(user, hostel, deviceId),
     });
   } catch (error) {
     res.status(500).json({
@@ -151,71 +356,506 @@ router.post('/setup', requireDatabase, validateBody(SetupSchema), async (req, re
   }
 });
 
-router.post('/login', requireDatabase, validateBody(LoginSchema), async (req, res) => {
+router.post('/login', requireDatabase, authLimiter, validateBody(LoginSchema), async (req, res) => {
   try {
-    const { email, password } = req.body as z.infer<typeof LoginSchema>;
-    const user = await User.findOne({ email: email.toLowerCase(), isActive: true });
+    const body = req.body as z.infer<typeof LoginSchema>;
+    const rawIdentifier = (body.identifier || body.email || '').trim();
+    const phoneCandidate = normalizePhoneCandidate(rawIdentifier);
+
+    const user = phoneCandidate
+      ? await User.findOne({ phone: phoneCandidate })
+      : await User.findOne({ email: rawIdentifier.toLowerCase() });
+
     if (!user) {
-      res.status(401).json({ error: 'Invalid email or password.' });
+      res.status(401).json({ error: 'Invalid email/mobile or password.' });
       return;
     }
 
-    const matches = await bcrypt.compare(password, user.passwordHash);
+    if (!user.isActive) {
+      res.status(403).json({
+        error: 'This account has been deactivated. Contact your hostel administrator.',
+      });
+      return;
+    }
+
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      const remainingMins = Math.max(1, Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000));
+      res.status(423).json({
+        error: `Account temporarily locked due to repeated failed attempts. Try again in ${remainingMins} minute(s) or use Forgot Password.`,
+      });
+      return;
+    }
+
+    const matches = await bcrypt.compare(body.password, user.passwordHash);
     if (!matches) {
-      res.status(401).json({ error: 'Invalid email or password.' });
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      if (user.failedLoginAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+        user.lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
+        await user.save();
+        await recordAuditLog({
+          organizationId: String(user.organizationId),
+          hostelId: String(user.primaryHostelId),
+          actorId: String(user._id),
+          actorRole: user.role,
+          action: 'LOGIN_LOCKED',
+          entityType: 'User',
+          entityId: String(user._id),
+          details: { failedLoginAttempts: user.failedLoginAttempts },
+          ipAddress: req.ip || '',
+        });
+        res.status(423).json({
+          error: 'Account locked for 15 minutes after 5 failed sign-in attempts.',
+        });
+        return;
+      }
+
+      await user.save();
+      res.status(401).json({ error: 'Invalid email/mobile or password.' });
       return;
     }
 
+    user.failedLoginAttempts = 0;
+    user.lockedUntil = null;
     user.lastLoginAt = new Date();
     await user.save();
 
-    const hostel = await Hostel.findById(user.hostelId).lean();
+    const { deviceId, deviceName, deviceType, userAgent } = inferDeviceMetadata(req);
+
+    await Device.findOneAndUpdate(
+      { userId: user._id, deviceId },
+      {
+        $set: {
+          organizationId: user.organizationId,
+          hostelId: user.primaryHostelId,
+          deviceName,
+          deviceType,
+          lastSeenAt: new Date(),
+          isTrusted: true,
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    const rawRefreshToken = crypto.randomBytes(48).toString('hex');
+    const sessionDoc = await Session.create({
+      userId: user._id,
+      organizationId: user.organizationId,
+      hostelId: user.primaryHostelId,
+      deviceId,
+      refreshTokenHash: hashOpaqueToken(rawRefreshToken),
+      expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+      userAgent,
+      ipAddress: req.ip || '',
+    });
+
+    await recordAuditLog({
+      organizationId: String(user.organizationId),
+      hostelId: String(user.primaryHostelId),
+      actorId: String(user._id),
+      actorRole: user.role,
+      action: 'LOGIN_SUCCESS',
+      entityType: 'Session',
+      entityId: String(sessionDoc._id),
+      deviceId,
+      details: { deviceType, deviceName },
+      ipAddress: req.ip || '',
+    });
+
+    const hostel = await Hostel.findById(user.primaryHostelId).lean();
+    setRefreshCookie(req, res, rawRefreshToken, REFRESH_TTL_MS);
+
     const token = signAccessToken({
       userId: String(user._id),
+      sessionId: String(sessionDoc._id),
+      deviceId,
       organizationId: String(user.organizationId),
-      hostelId: String(user.hostelId),
-      roleName: user.roleName,
-      fullName: user.fullName,
-      email: user.email,
     });
 
     res.json({
       token,
-      user: {
-        id: String(user._id),
-        fullName: user.fullName,
-        email: user.email,
-        roleName: user.roleName,
-        organizationId: String(user.organizationId),
-        hostelId: String(user.hostelId),
-        hostelName: hostel && 'name' in hostel ? hostel.name : 'Sri Srinivasa Boys Hostel',
-        hostelLocation: hostel && 'location' in hostel ? hostel.location : 'Dilsukhnagar, Hyderabad',
-      },
+      expiresInSeconds: ACCESS_EXPIRES_SECONDS,
+      deviceId,
+      ...(deviceType === 'WINDOWS_DESKTOP' ? { refreshToken: rawRefreshToken } : {}),
+      user: buildUserResponse(
+        user,
+        hostel as { _id?: unknown; name?: string; location?: string } | null,
+        deviceId
+      ),
     });
   } catch {
     res.status(500).json({ error: 'Authentication failed due to server error.' });
   }
 });
 
+router.post('/refresh', requireDatabase, async (req, res) => {
+  if (!verifyCookieCsrf(req)) {
+    res.status(403).json({ error: 'Forbidden: Cross-site refresh request blocked.' });
+    return;
+  }
+
+  const cookies = parseCookies(req);
+  const cookieToken = cookies[REFRESH_COOKIE_NAME];
+  const bodyToken = typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.trim() : '';
+  const rawToken = cookieToken || bodyToken;
+
+  if (!rawToken) {
+    res.status(401).json({ error: 'No refresh token provided.' });
+    return;
+  }
+
+  try {
+    const tokenHash = hashOpaqueToken(rawToken);
+    const session = await Session.findOne({ refreshTokenHash: tokenHash });
+
+    if (!session) {
+      clearRefreshCookie(req, res);
+      res.status(401).json({ error: 'Invalid refresh session.' });
+      return;
+    }
+
+    // Refresh token replay detection: if a rotated/revoked token is replayed, revoke the entire device session family
+    if (session.revokedAt) {
+      await Session.updateMany(
+        { userId: session.userId, deviceId: session.deviceId, revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      );
+      clearRefreshCookie(req, res);
+      res.status(401).json({
+        error: 'Session security alert: refresh token reuse detected. Please sign in again.',
+      });
+      return;
+    }
+
+    if (session.expiresAt.getTime() <= Date.now()) {
+      clearRefreshCookie(req, res);
+      res.status(401).json({ error: 'Session expired. Please sign in again.' });
+      return;
+    }
+
+    const [user, device] = await Promise.all([
+      User.findById(session.userId),
+      Device.findOne({ userId: session.userId, deviceId: session.deviceId }),
+    ]);
+
+    if (!user || !user.isActive) {
+      session.revokedAt = new Date();
+      await session.save();
+      clearRefreshCookie(req, res);
+      res.status(403).json({ error: 'Account is disabled.' });
+      return;
+    }
+
+    if (!device || !device.isTrusted) {
+      session.revokedAt = new Date();
+      await session.save();
+      clearRefreshCookie(req, res);
+      res.status(401).json({ error: 'Device trust has been revoked.' });
+      return;
+    }
+
+    // Rotate refresh token atomically on the active session
+    const nextRawRefreshToken = crypto.randomBytes(48).toString('hex');
+    session.refreshTokenHash = hashOpaqueToken(nextRawRefreshToken);
+    session.expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
+    await session.save();
+
+    device.lastSeenAt = new Date();
+    await device.save();
+
+    const hostel = await Hostel.findById(user.primaryHostelId).lean();
+    setRefreshCookie(req, res, nextRawRefreshToken, REFRESH_TTL_MS);
+
+    const token = signAccessToken({
+      userId: String(user._id),
+      sessionId: String(session._id),
+      deviceId: session.deviceId,
+      organizationId: String(user.organizationId),
+    });
+
+    res.json({
+      token,
+      expiresInSeconds: ACCESS_EXPIRES_SECONDS,
+      deviceId: session.deviceId,
+      ...(device.deviceType === 'WINDOWS_DESKTOP' ? { refreshToken: nextRawRefreshToken } : {}),
+      user: buildUserResponse(
+        user,
+        hostel as { _id?: unknown; name?: string; location?: string } | null,
+        session.deviceId
+      ),
+    });
+  } catch {
+    res.status(500).json({ error: 'Unable to refresh session.' });
+  }
+});
+
+router.post('/logout', async (req, res) => {
+  if (!verifyCookieCsrf(req)) {
+    res.status(403).json({ error: 'Forbidden: Cross-site logout request blocked.' });
+    return;
+  }
+
+  try {
+    if (isMongoConnected()) {
+      const cookies = parseCookies(req);
+      const rawRefresh =
+        cookies[REFRESH_COOKIE_NAME] ||
+        (typeof req.body?.refreshToken === 'string' ? req.body.refreshToken.trim() : '');
+
+      let revokedSession = null;
+
+      if (rawRefresh) {
+        revokedSession = await Session.findOneAndUpdate(
+          { refreshTokenHash: hashOpaqueToken(rawRefresh), revokedAt: null },
+          { $set: { revokedAt: new Date() } },
+          { new: true }
+        );
+      } else if (req.headers.authorization?.startsWith('Bearer ')) {
+        try {
+          const decoded = jwt.verify(
+            req.headers.authorization.slice(7).trim(),
+            getJwtAccessSecret()
+          ) as AccessTokenPayload;
+          revokedSession = await Session.findOneAndUpdate(
+            { _id: decoded.sessionId, userId: decoded.userId, revokedAt: null },
+            { $set: { revokedAt: new Date() } },
+            { new: true }
+          );
+        } catch {
+          // Ignore expired token during logout
+        }
+      }
+
+      if (revokedSession) {
+        const user = await User.findById(revokedSession.userId).lean();
+        if (user && 'role' in user) {
+          await recordAuditLog({
+            organizationId: String(revokedSession.organizationId),
+            hostelId: String(revokedSession.hostelId),
+            actorId: String(revokedSession.userId),
+            actorRole: String(user.role),
+            action: 'LOGOUT',
+            entityType: 'Session',
+            entityId: String(revokedSession._id),
+            deviceId: revokedSession.deviceId,
+            ipAddress: req.ip || '',
+          });
+        }
+      }
+    }
+  } finally {
+    clearRefreshCookie(req, res);
+  }
+
+  res.json({ ok: true });
+});
+
+router.post('/logout-all', requireDatabase, requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const result = await Session.updateMany(
+      { userId: req.auth!.userId, revokedAt: null },
+      { $set: { revokedAt: new Date() } }
+    );
+
+    await recordAuditLog({
+      organizationId: req.auth!.organizationId,
+      hostelId: req.scopedHostelId!,
+      actorId: req.auth!.userId,
+      actorRole: req.auth!.roleName,
+      action: 'LOGOUT_ALL_DEVICES',
+      entityType: 'User',
+      entityId: req.auth!.userId,
+      deviceId: req.auth!.deviceId,
+      details: { revokedCount: result.modifiedCount },
+      ipAddress: req.ip || '',
+    });
+
+    clearRefreshCookie(req, res);
+    res.json({ ok: true, revokedSessions: result.modifiedCount });
+  } catch {
+    res.status(500).json({ error: 'Failed to revoke all sessions.' });
+  }
+});
+
+router.post(
+  '/change-password',
+  requireDatabase,
+  requireAuth,
+  validateBody(ChangePasswordSchema),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { currentPassword, newPassword } = req.body as z.infer<typeof ChangePasswordSchema>;
+      const user = await User.findById(req.auth!.userId);
+      if (!user || !user.isActive) {
+        res.status(404).json({ error: 'User account not found.' });
+        return;
+      }
+
+      const validCurrent = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!validCurrent) {
+        res.status(400).json({ error: 'Current password is incorrect.' });
+        return;
+      }
+
+      if (currentPassword === newPassword) {
+        res.status(400).json({ error: 'New password must be different from your current password.' });
+        return;
+      }
+
+      user.passwordHash = await bcrypt.hash(newPassword, 12);
+      user.passwordResetTokenHash = null;
+      user.passwordResetExpiresAt = null;
+      await user.save();
+
+      // Revoke all other active sessions so compromised devices lose access immediately
+      await Session.updateMany(
+        {
+          userId: user._id,
+          _id: { $ne: req.auth!.sessionId },
+          revokedAt: null,
+        },
+        { $set: { revokedAt: new Date() } }
+      );
+
+      await recordAuditLog({
+        organizationId: req.auth!.organizationId,
+        hostelId: req.scopedHostelId!,
+        actorId: req.auth!.userId,
+        actorRole: req.auth!.roleName,
+        action: 'PASSWORD_CHANGED',
+        entityType: 'User',
+        entityId: String(user._id),
+        deviceId: req.auth!.deviceId,
+        ipAddress: req.ip || '',
+      });
+
+      res.json({
+        ok: true,
+        message: 'Password updated successfully. All other active device sessions were signed out.',
+      });
+    } catch {
+      res.status(500).json({ error: 'Unable to update password.' });
+    }
+  }
+);
+
+router.post(
+  '/forgot-password',
+  requireDatabase,
+  authLimiter,
+  validateBody(ForgotPasswordSchema),
+  async (req, res) => {
+    try {
+      const { identifier } = req.body as z.infer<typeof ForgotPasswordSchema>;
+      const phoneCandidate = normalizePhoneCandidate(identifier);
+      const user = phoneCandidate
+        ? await User.findOne({ phone: phoneCandidate, isActive: true })
+        : await User.findOne({ email: identifier.toLowerCase(), isActive: true });
+
+      let devResetToken: string | undefined;
+
+      if (user) {
+        const rawResetToken = crypto.randomBytes(24).toString('hex');
+        user.passwordResetTokenHash = hashOpaqueToken(rawResetToken);
+        user.passwordResetExpiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+        await user.save();
+
+        await recordAuditLog({
+          organizationId: String(user.organizationId),
+          hostelId: String(user.primaryHostelId),
+          actorId: String(user._id),
+          actorRole: user.role,
+          action: 'PASSWORD_RESET_REQUESTED',
+          entityType: 'User',
+          entityId: String(user._id),
+          ipAddress: req.ip || '',
+        });
+
+        if (process.env.NODE_ENV !== 'production' && !process.env.SMTP_HOST) {
+          devResetToken = rawResetToken;
+        }
+      }
+
+      res.json({
+        ok: true,
+        message:
+          'If an active account matches that email or mobile number, password reset instructions have been issued (valid for 15 minutes).',
+        ...(devResetToken ? { devResetToken } : {}),
+      });
+    } catch {
+      res.status(500).json({ error: 'Failed to process password reset request.' });
+    }
+  }
+);
+
+router.post(
+  '/reset-password',
+  requireDatabase,
+  authLimiter,
+  validateBody(ResetPasswordSchema),
+  async (req, res) => {
+    try {
+      const { token, newPassword } = req.body as z.infer<typeof ResetPasswordSchema>;
+      const tokenHash = hashOpaqueToken(token);
+
+      const user = await User.findOne({
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { $gt: new Date() },
+        isActive: true,
+      });
+
+      if (!user) {
+        res.status(400).json({ error: 'Invalid or expired password reset token.' });
+        return;
+      }
+
+      user.passwordHash = await bcrypt.hash(newPassword, 12);
+      user.passwordResetTokenHash = null;
+      user.passwordResetExpiresAt = null;
+      user.failedLoginAttempts = 0;
+      user.lockedUntil = null;
+      await user.save();
+
+      await Session.updateMany(
+        { userId: user._id, revokedAt: null },
+        { $set: { revokedAt: new Date() } }
+      );
+
+      await recordAuditLog({
+        organizationId: String(user.organizationId),
+        hostelId: String(user.primaryHostelId),
+        actorId: String(user._id),
+        actorRole: user.role,
+        action: 'PASSWORD_RESET_COMPLETED',
+        entityType: 'User',
+        entityId: String(user._id),
+        ipAddress: req.ip || '',
+      });
+
+      clearRefreshCookie(req, res);
+      res.json({
+        ok: true,
+        message: 'Password reset complete. Please sign in with your new password.',
+      });
+    } catch {
+      res.status(500).json({ error: 'Failed to reset password.' });
+    }
+  }
+);
+
 router.get('/me', requireDatabase, requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const user = await User.findById(req.auth!.userId).select('-passwordHash').lean();
-    if (!user) {
+    if (!user || !('name' in user)) {
       res.status(404).json({ error: 'User not found.' });
       return;
     }
     const hostel = await Hostel.findById(req.scopedHostelId).lean();
     res.json({
-      user: {
-        id: String(user._id),
-        fullName: user.fullName,
-        email: user.email,
-        roleName: user.roleName,
-        organizationId: String(user.organizationId),
-        hostelId: String(req.scopedHostelId),
-        hostelName: hostel && 'name' in hostel ? hostel.name : 'Sri Srinivasa Boys Hostel',
-        hostelLocation: hostel && 'location' in hostel ? hostel.location : 'Dilsukhnagar, Hyderabad',
-      },
+      user: buildUserResponse(
+        user as unknown as Parameters<typeof buildUserResponse>[0],
+        hostel as { _id?: unknown; name?: string; location?: string } | null,
+        req.auth!.deviceId
+      ),
     });
   } catch {
     res.status(500).json({ error: 'Failed to load profile.' });

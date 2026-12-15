@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAuth } from '../context/AuthContext';
 import { apiGet, apiSend } from '../lib/apiClient';
 import { formatDateShort, formatINR } from '../lib/utils';
 import { Button } from '../components/ui/button';
@@ -30,6 +31,10 @@ interface ResidentsLookupResponse {
 
 export const PaymentsPage: React.FC = () => {
   const queryClient = useQueryClient();
+  const { user, hasPermission } = useAuth();
+  const isResidentRole = (user?.roleName || user?.role) === 'RESIDENT';
+  const canSubmit = hasPermission('payments:submit');
+  const canApprove = hasPermission('payments:approve') && !isResidentRole;
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -53,10 +58,25 @@ export const PaymentsPage: React.FC = () => {
   });
 
   const residentsLookup = useQuery({
-    queryKey: ['residents-lookup'],
-    queryFn: () => apiGet<ResidentsLookupResponse>('/api/residents?status=ACTIVE&limit=100'),
-    enabled: open,
+    queryKey: ['residents-lookup', isResidentRole ? 'self' : 'all'],
+    queryFn: () =>
+      apiGet<ResidentsLookupResponse>(
+        isResidentRole ? '/api/residents?limit=1' : '/api/residents?status=ACTIVE&limit=100'
+      ),
+    enabled: open || isResidentRole,
   });
+
+  const ownResident = isResidentRole ? residentsLookup.data?.items?.[0] : undefined;
+
+  useEffect(() => {
+    if (isResidentRole && ownResident) {
+      setForm((prev) => ({
+        ...prev,
+        residentId: ownResident._id,
+        amount: prev.residentId === ownResident._id ? prev.amount : String(ownResident.monthlyRent || 6500),
+      }));
+    }
+  }, [isResidentRole, ownResident]);
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -123,10 +143,12 @@ export const PaymentsPage: React.FC = () => {
             <option value="REJECTED">Rejected</option>
           </SelectField>
         </div>
-        <Button variant="emerald" onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Record Payment
-        </Button>
+        {canSubmit && (
+          <Button variant="emerald" onClick={() => setOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Record Payment
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -184,7 +206,7 @@ export const PaymentsPage: React.FC = () => {
                       {p.verificationStatus.replaceAll('_', ' ')}
                     </TableCell>
                     <TableCell className="text-right space-x-2 whitespace-nowrap">
-                      {p.verificationStatus === 'PENDING_APPROVAL' && (
+                      {p.verificationStatus === 'PENDING_APPROVAL' && canApprove && (
                         <>
                           <Button
                             variant="emerald"
@@ -228,25 +250,33 @@ export const PaymentsPage: React.FC = () => {
           >
             <div className="space-y-1.5">
               <Label>Resident</Label>
-              <SelectField
-                required
-                value={form.residentId}
-                onChange={(e) => {
-                  const res = residentsLookup.data?.items.find((r) => r._id === e.target.value);
-                  setForm({
-                    ...form,
-                    residentId: e.target.value,
-                    amount: res ? String(res.monthlyRent) : form.amount,
-                  });
-                }}
-              >
-                <option value="">Select active resident...</option>
-                {(residentsLookup.data?.items ?? []).map((r) => (
-                  <option key={r._id} value={r._id}>
-                    {r.fullName} ({r.residentCode})
-                  </option>
-                ))}
-              </SelectField>
+              {isResidentRole ? (
+                <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-[#0B1F3A]">
+                  {ownResident
+                    ? `${ownResident.fullName} (${ownResident.residentCode})`
+                    : 'Loading your resident profile...'}
+                </div>
+              ) : (
+                <SelectField
+                  required
+                  value={form.residentId}
+                  onChange={(e) => {
+                    const res = residentsLookup.data?.items.find((r) => r._id === e.target.value);
+                    setForm({
+                      ...form,
+                      residentId: e.target.value,
+                      amount: res ? String(res.monthlyRent) : form.amount,
+                    });
+                  }}
+                >
+                  <option value="">Select active resident...</option>
+                  {(residentsLookup.data?.items ?? []).map((r) => (
+                    <option key={r._id} value={r._id}>
+                      {r.fullName} ({r.residentCode})
+                    </option>
+                  ))}
+                </SelectField>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">

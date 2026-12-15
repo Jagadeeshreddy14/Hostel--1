@@ -9,6 +9,8 @@ import residentRoutes from './routes/residents.ts';
 import roomRoutes from './routes/rooms.ts';
 import financeRoutes from './routes/finance.ts';
 import operationsRoutes from './routes/operations.ts';
+import userDeviceRoutes from './routes/users.ts';
+import configurationRoutes from './routes/configuration.ts';
 
 export function createApiApp() {
   const app = express();
@@ -39,7 +41,7 @@ export function createApiApp() {
     })
   );
 
-  app.use(express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '6mb' }));
 
   const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -62,6 +64,8 @@ export function createApiApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api', userDeviceRoutes);
+  app.use('/api', configurationRoutes);
   app.use('/api', residentRoutes);
   app.use('/api', roomRoutes);
   app.use('/api', financeRoutes);

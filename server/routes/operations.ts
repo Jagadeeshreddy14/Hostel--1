@@ -1,26 +1,38 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  Allocation,
   Attendance,
   AuditLog,
+  Bed,
   Device,
   FoodMenu,
   Hostel,
   Maintenance,
   Notification,
   ProtectedDocument,
+  Resident,
+  Room,
   Staff,
   SyncEvent,
   Visitor,
 } from '../models/index.ts';
+import { runInTransaction } from '../db/connection.ts';
 import { requireDatabase } from '../middleware/requireDb.ts';
 import {
   requireAuth,
+  requirePermissions,
   requireRoles,
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
 import { parsePagination, validateBody } from '../middleware/validate.ts';
 import { recordAuditLog } from '../services/audit.ts';
+import {
+  AVAILABLE_BED_STATUSES,
+  inferRoomTypeFromSharing,
+  resolveResidentSelfId,
+  syncRoomOccupancyStatus,
+} from '../services/roomOccupancy.ts';
 
 const router = Router();
 router.use(requireDatabase, requireAuth);
@@ -77,7 +89,17 @@ const SyncPushSchema = z.object({
   operations: z.array(
     z.object({
       idempotencyKey: z.string().min(6),
-      entityType: z.enum(['VISITOR', 'MAINTENANCE', 'EXPENSE', 'ATTENDANCE']),
+      entityType: z.enum([
+        'VISITOR',
+        'MAINTENANCE',
+        'EXPENSE',
+        'ATTENDANCE',
+        'ROOM',
+        'BED',
+        'BED_ALLOCATION',
+        'RESIDENT',
+        'ADMISSION',
+      ]),
       operation: z.enum(['CREATE', 'UPDATE']),
       expectedVersion: z.number().int().min(0).default(1),
       payload: z.record(z.string(), z.unknown()),
@@ -111,7 +133,8 @@ router.get('/staff', async (req: AuthenticatedRequest, res) => {
 
 router.post(
   '/staff',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'MANAGER'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER'),
+  requirePermissions('staff:write'),
   validateBody(CreateStaffSchema),
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -159,7 +182,8 @@ router.get('/attendance', async (req: AuthenticatedRequest, res) => {
 
 router.post(
   '/attendance',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'MANAGER', 'WARDEN'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER', 'WARDEN'),
+  requirePermissions('attendance:write'),
   validateBody(MarkAttendanceSchema),
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -194,7 +218,22 @@ router.post(
 router.get('/maintenance', async (req: AuthenticatedRequest, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
-    const filter: Record<string, unknown> = { hostelId: req.scopedHostelId };
+    const hostelId = req.scopedHostelId!;
+    const filter: Record<string, unknown> = { hostelId };
+
+    if (req.auth!.roleName === 'RESIDENT') {
+      const selfId = await resolveResidentSelfId(req.auth!, hostelId);
+      if (!selfId) {
+        res.json({ items: [], pagination: { page: 1, limit, total: 0, totalPages: 1 } });
+        return;
+      }
+      const ownResident = await Resident.findById(selfId).select('roomId').lean();
+      filter.$or = [
+        { residentId: selfId },
+        ...(ownResident?.roomId ? [{ roomId: ownResident.roomId }] : []),
+      ];
+    }
+
     if (typeof req.query.status === 'string' && req.query.status) {
       filter.status = req.query.status;
     }
@@ -218,18 +257,40 @@ router.get('/maintenance', async (req: AuthenticatedRequest, res) => {
 
 router.post(
   '/maintenance',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'MANAGER', 'WARDEN', 'RECEPTIONIST', 'RESIDENT'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER', 'WARDEN', 'RECEPTIONIST', 'RESIDENT'),
   validateBody(CreateMaintenanceSchema),
   async (req: AuthenticatedRequest, res) => {
     try {
       const payload = req.body as z.infer<typeof CreateMaintenanceSchema>;
+      const hostelId = req.scopedHostelId!;
+      let residentId: string | null = null;
+      let bedId: string | null = null;
+      let roomId: string | null = payload.roomId || null;
+
+      if (req.auth!.roleName === 'RESIDENT') {
+        residentId = await resolveResidentSelfId(req.auth!, hostelId);
+        if (!residentId) {
+          res.status(403).json({ error: 'Resident profile not linked to this account.' });
+          return;
+        }
+        const ownResident = await Resident.findById(residentId).select('roomId bedId').lean();
+        if (roomId && ownResident?.roomId && String(ownResident.roomId) !== roomId) {
+          res.status(403).json({ error: 'Forbidden: Residents can only raise complaints for their own room.' });
+          return;
+        }
+        roomId = ownResident?.roomId ? String(ownResident.roomId) : roomId;
+        bedId = ownResident?.bedId ? String(ownResident.bedId) : null;
+      }
+
       const ticket = await Maintenance.create({
         organizationId: req.auth!.organizationId,
-        hostelId: req.scopedHostelId!,
+        hostelId,
+        residentId,
+        bedId,
         title: payload.title,
         category: payload.category,
         priority: payload.priority,
-        roomId: payload.roomId || null,
+        roomId,
       });
       res.status(201).json({ ticket });
     } catch (error) {
@@ -240,7 +301,7 @@ router.post(
 
 router.patch(
   '/maintenance/:id',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'MANAGER', 'WARDEN'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER', 'WARDEN'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const status = req.body.status;
@@ -295,7 +356,7 @@ router.get('/visitors', async (req: AuthenticatedRequest, res) => {
 
 router.post(
   '/visitors',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'MANAGER', 'RECEPTIONIST', 'WARDEN'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER', 'RECEPTIONIST', 'WARDEN'),
   validateBody(CreateVisitorSchema),
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -318,7 +379,7 @@ router.post(
 
 router.patch(
   '/visitors/:id/checkout',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'MANAGER', 'RECEPTIONIST', 'WARDEN'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER', 'RECEPTIONIST', 'WARDEN'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const visitor = await Visitor.findOneAndUpdate(
@@ -349,7 +410,7 @@ router.get('/food', async (req: AuthenticatedRequest, res) => {
 
 router.put(
   '/food/:dayOfWeek',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'MANAGER', 'WARDEN'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER', 'WARDEN'),
   validateBody(UpdateFoodMenuSchema),
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -381,7 +442,14 @@ router.put(
 // --- NOTIFICATIONS ---
 router.get('/notifications', async (req: AuthenticatedRequest, res) => {
   try {
-    const items = await Notification.find({ hostelId: req.scopedHostelId })
+    const filter: Record<string, unknown> = { hostelId: req.scopedHostelId };
+    if (req.auth!.roleName === 'RESIDENT') {
+      filter.$or = [
+        { recipientUserId: req.auth!.userId },
+        { recipientUserId: null, category: { $in: ['MAINTENANCE', 'SYSTEM'] } },
+      ];
+    }
+    const items = await Notification.find(filter)
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
@@ -403,15 +471,35 @@ router.post('/notifications/mark-read', async (req: AuthenticatedRequest, res) =
 // --- PROTECTED DOCUMENTS (RBAC + HOSTEL ISOLATION) ---
 router.get(
   '/documents/:id',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN', 'MANAGER', 'RESIDENT'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER', 'RECEPTIONIST', 'RESIDENT'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const doc = await ProtectedDocument.findOne({
         _id: req.params.id,
         hostelId: req.scopedHostelId,
-      }).lean();
+      })
+        .select('-encryptedDataB64 -ivHex -authTagHex')
+        .lean();
       if (!doc) {
         res.status(404).json({ error: 'Protected document not found.' });
+        return;
+      }
+      if (req.auth!.roleName === 'RESIDENT') {
+        const resDoc = await Resident.findOne({
+          hostelId: req.scopedHostelId,
+          $or: [{ email: req.auth!.email }, { mobile: req.auth!.phone }],
+        })
+          .select('_id')
+          .lean();
+        if (!resDoc || String(doc.ownerId) !== String(resDoc._id)) {
+          res.status(403).json({ error: 'Forbidden: Residents can only access their own documents.' });
+          return;
+        }
+      } else if (
+        req.auth!.roleName !== 'SUPER_ADMIN' &&
+        !req.auth!.permissions.includes('documents:read')
+      ) {
+        res.status(403).json({ error: 'Forbidden: Missing permission documents:read.' });
         return;
       }
       res.json({ document: doc });
@@ -426,7 +514,7 @@ router.get('/settings', async (req: AuthenticatedRequest, res) => {
   try {
     const [hostel, recentAudits] = await Promise.all([
       Hostel.findById(req.scopedHostelId).lean(),
-      AuditLog.find({ hostelId: req.scopedHostelId }).sort({ createdAt: -1 }).limit(15).lean(),
+      AuditLog.find({ hostelId: req.scopedHostelId }).sort({ timestamp: -1 }).limit(15).lean(),
     ]);
     res.json({ hostel, recentAudits });
   } catch {
@@ -436,7 +524,8 @@ router.get('/settings', async (req: AuthenticatedRequest, res) => {
 
 router.put(
   '/settings/hostel',
-  requireRoles('SUPER_ADMIN', 'HOSTEL_ADMIN'),
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN'),
+  requirePermissions('hostel:configure'),
   validateBody(UpdateHostelSettingsSchema),
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -486,16 +575,18 @@ router.post(
       const organizationId = req.auth!.organizationId;
 
       const device = await Device.findOneAndUpdate(
-        { hostelId, deviceKey: payload.deviceKey },
+        { userId: req.auth!.userId, deviceId: payload.deviceKey },
         {
           $set: {
             organizationId,
             hostelId,
             userId: req.auth!.userId,
+            deviceId: payload.deviceKey,
             deviceName: payload.deviceName,
-            platform: payload.platform,
+            deviceType: payload.platform,
+            lastSeenAt: new Date(),
             lastSyncAt: new Date(),
-            isActive: true,
+            isTrusted: true,
           },
         },
         { upsert: true, new: true }
@@ -531,7 +622,7 @@ router.post(
             await SyncEvent.create({
               organizationId,
               hostelId,
-              deviceId: device._id,
+              deviceId: device.deviceId,
               idempotencyKey: op.idempotencyKey,
               entityType: op.entityType,
               entityId: String(v._id),
@@ -553,10 +644,378 @@ router.post(
             await SyncEvent.create({
               organizationId,
               hostelId,
-              deviceId: device._id,
+              deviceId: device.deviceId,
               idempotencyKey: op.idempotencyKey,
               entityType: op.entityType,
               entityId: String(m._id),
+              operation: op.operation,
+              status: 'APPLIED',
+            });
+            results.push({ idempotencyKey: op.idempotencyKey, status: 'APPLIED' });
+          } else if (op.entityType === 'ROOM') {
+            const hasRoomPerm =
+              req.auth!.roleName === 'SUPER_ADMIN' || req.auth!.permissions.includes('rooms:write');
+            if (!hasRoomPerm) {
+              throw new Error('Role does not have permission to create rooms.');
+            }
+            const roomPayload = op.payload as {
+              building?: string;
+              floor?: number;
+              roomNumber?: string;
+              sharingType?: number;
+              capacity?: number;
+              monthlyRent?: number;
+              roomName?: string;
+            };
+            if (!roomPayload.roomNumber) throw new Error('Room number is required.');
+            const cap = Number(roomPayload.capacity || roomPayload.sharingType || 1);
+            const sharing = Number(roomPayload.sharingType || cap);
+            const dup = await Room.findOne({
+              hostelId,
+              building: roomPayload.building || 'Main Block',
+              roomNumber: roomPayload.roomNumber,
+            }).lean();
+            if (dup) {
+              await SyncEvent.create({
+                organizationId,
+                hostelId,
+                deviceId: device.deviceId,
+                idempotencyKey: op.idempotencyKey,
+                entityType: op.entityType,
+                entityId: String(dup._id),
+                operation: op.operation,
+                status: 'CONFLICT',
+                conflictReason: `Room ${roomPayload.roomNumber} already exists in ${roomPayload.building || 'Main Block'}. Cloud record preserved.`,
+              });
+              results.push({
+                idempotencyKey: op.idempotencyKey,
+                status: 'CONFLICT',
+                message: `Room ${roomPayload.roomNumber} already exists in cloud.`,
+              });
+              continue;
+            }
+            const createdRoom = await runInTransaction(async (session) => {
+              const room = new Room({
+                organizationId,
+                hostelId,
+                building: roomPayload.building || 'Main Block',
+                floor: Number(roomPayload.floor ?? 0),
+                roomNumber: String(roomPayload.roomNumber),
+                roomName: roomPayload.roomName || '',
+                roomType: inferRoomTypeFromSharing(sharing),
+                sharingType: sharing,
+                capacity: cap,
+                numberOfBeds: cap,
+                monthlyRent: Number(roomPayload.monthlyRent ?? 6500),
+                status: 'AVAILABLE',
+              });
+              await room.save({ session: session ?? undefined });
+              const bedDocs = Array.from({ length: cap }, (_, idx) => {
+                const suffix = idx < 26 ? String.fromCharCode(65 + idx) : String(idx + 1);
+                const code = `${room.roomNumber}-${suffix}`;
+                return {
+                  organizationId,
+                  hostelId,
+                  roomId: room._id,
+                  bedCode: code,
+                  bedNumber: code,
+                  status: 'AVAILABLE' as const,
+                };
+              });
+              await Bed.insertMany(bedDocs, { session: session ?? undefined });
+              return room;
+            });
+            await SyncEvent.create({
+              organizationId,
+              hostelId,
+              deviceId: device.deviceId,
+              idempotencyKey: op.idempotencyKey,
+              entityType: op.entityType,
+              entityId: String(createdRoom._id),
+              operation: op.operation,
+              status: 'APPLIED',
+            });
+            results.push({ idempotencyKey: op.idempotencyKey, status: 'APPLIED' });
+          } else if (op.entityType === 'BED') {
+            const hasRoomPerm =
+              req.auth!.roleName === 'SUPER_ADMIN' || req.auth!.permissions.includes('rooms:write');
+            if (!hasRoomPerm) {
+              throw new Error('Role does not have permission to create beds.');
+            }
+            const bedPayload = op.payload as {
+              roomId?: string;
+              bedNumber?: string;
+              bedType?: string;
+            };
+            if (!bedPayload.roomId || !bedPayload.bedNumber) {
+              throw new Error('roomId and bedNumber are required for bed sync.');
+            }
+            const room = await Room.findOne({ _id: bedPayload.roomId, hostelId }).lean();
+            if (!room) throw new Error('Target room not found.');
+            const activeCount = await Bed.countDocuments({
+              hostelId,
+              roomId: room._id,
+              status: { $ne: 'INACTIVE' },
+            });
+            const dupBed = await Bed.findOne({
+              hostelId,
+              roomId: room._id,
+              bedCode: bedPayload.bedNumber,
+            }).lean();
+            if (dupBed || activeCount >= room.capacity) {
+              const reason = dupBed
+                ? `Bed ${bedPayload.bedNumber} already exists in room ${room.roomNumber}.`
+                : `Room ${room.roomNumber} capacity (${room.capacity}) reached.`;
+              await SyncEvent.create({
+                organizationId,
+                hostelId,
+                deviceId: device.deviceId,
+                idempotencyKey: op.idempotencyKey,
+                entityType: op.entityType,
+                entityId: '',
+                operation: op.operation,
+                status: 'CONFLICT',
+                conflictReason: reason,
+              });
+              results.push({ idempotencyKey: op.idempotencyKey, status: 'CONFLICT', message: reason });
+              continue;
+            }
+            const createdBed = await Bed.create({
+              organizationId,
+              hostelId,
+              roomId: room._id,
+              bedCode: bedPayload.bedNumber,
+              bedNumber: bedPayload.bedNumber,
+              bedType: bedPayload.bedType || 'SINGLE',
+              status: 'AVAILABLE',
+            });
+            await syncRoomOccupancyStatus(room._id, hostelId);
+            await SyncEvent.create({
+              organizationId,
+              hostelId,
+              deviceId: device.deviceId,
+              idempotencyKey: op.idempotencyKey,
+              entityType: op.entityType,
+              entityId: String(createdBed._id),
+              operation: op.operation,
+              status: 'APPLIED',
+            });
+            results.push({ idempotencyKey: op.idempotencyKey, status: 'APPLIED' });
+          } else if (op.entityType === 'BED_ALLOCATION') {
+            const canAlloc =
+              req.auth!.roleName === 'SUPER_ADMIN' ||
+              req.auth!.permissions.includes('rooms:write') ||
+              req.auth!.permissions.includes('allocations:write');
+            if (!canAlloc) {
+              throw new Error('Role does not have permission to allocate beds.');
+            }
+            const allocPayload = op.payload as {
+              residentId?: string;
+              bedId?: string;
+              allocationDate?: string;
+              monthlyRent?: number;
+              depositAmount?: number;
+              remarks?: string;
+            };
+            if (!allocPayload.residentId || !allocPayload.bedId) {
+              throw new Error('Provisional allocation requires residentId and bedId.');
+            }
+            // Never silently overwrite cloud allocations: strictly validate bed & resident availability
+            const syncOutcome = await runInTransaction(async (session) => {
+              const resident = await Resident.findOne({
+                _id: allocPayload.residentId,
+                hostelId,
+              }).session(session);
+              if (!resident || resident.status !== 'ACTIVE') {
+                return {
+                  conflict: 'Resident is no longer active or was not found in cloud database.',
+                };
+              }
+              const existingResAlloc = await Allocation.findOne({
+                residentId: resident._id,
+                isActive: true,
+              }).session(session);
+              if (existingResAlloc) {
+                return {
+                  conflict: `Resident ${resident.fullName} already has a confirmed cloud bed allocation. Newer cloud allocation preserved.`,
+                };
+              }
+              const bed = await Bed.findOne({ _id: allocPayload.bedId, hostelId }).session(session);
+              if (!bed) {
+                return { conflict: 'Selected bed no longer exists in cloud database.' };
+              }
+              if (!['AVAILABLE', 'VACANT'].includes(bed.status)) {
+                return {
+                  conflict: `Bed ${bed.bedCode} is no longer available (cloud status: ${bed.status}). Newer cloud state preserved.`,
+                };
+              }
+              const claimed = await Bed.findOneAndUpdate(
+                { _id: bed._id, hostelId, status: { $in: [...AVAILABLE_BED_STATUSES] } },
+                {
+                  $set: {
+                    status: 'OCCUPIED',
+                    currentResidentId: resident._id,
+                    allocationDate: allocPayload.allocationDate
+                      ? new Date(allocPayload.allocationDate)
+                      : new Date(),
+                  },
+                },
+                { new: true, session: session ?? undefined }
+              );
+              if (!claimed) {
+                return { conflict: `Bed ${bed.bedCode} was claimed concurrently by another session.` };
+              }
+              const allocation = new Allocation({
+                organizationId,
+                hostelId,
+                residentId: resident._id,
+                roomId: bed.roomId,
+                bedId: bed._id,
+                allocatedAt: allocPayload.allocationDate
+                  ? new Date(allocPayload.allocationDate)
+                  : new Date(),
+                allocationDate: allocPayload.allocationDate
+                  ? new Date(allocPayload.allocationDate)
+                  : new Date(),
+                monthlyRent: Number(allocPayload.monthlyRent ?? resident.monthlyRent),
+                depositAmount: Number(allocPayload.depositAmount ?? resident.securityDeposit ?? 0),
+                allocationStatus: 'ACTIVE',
+                isActive: true,
+                remarks: `${allocPayload.remarks ? `${allocPayload.remarks} · ` : ''}Synced from offline provisional request`,
+                allocatedBy: req.auth!.userId,
+                createdBy: req.auth!.userId,
+              });
+              await allocation.save({ session: session ?? undefined });
+              resident.roomId = bed.roomId;
+              resident.bedId = bed._id;
+              resident.version += 1;
+              await resident.save({ session: session ?? undefined });
+              await syncRoomOccupancyStatus(bed.roomId, hostelId, session);
+              await recordAuditLog({
+                organizationId,
+                hostelId,
+                actorId: req.auth!.userId,
+                actorRole: req.auth!.roleName,
+                action: 'SYNC_CONFIRM_PROVISIONAL_ALLOCATION',
+                entityType: 'Allocation',
+                entityId: String(allocation._id),
+                deviceId: device.deviceId,
+                details: { residentId: String(resident._id), bedCode: bed.bedCode },
+                ipAddress: req.ip || '',
+                session,
+              });
+              return { allocation };
+            });
+
+            if ('conflict' in syncOutcome && syncOutcome.conflict) {
+              await SyncEvent.create({
+                organizationId,
+                hostelId,
+                deviceId: device.deviceId,
+                idempotencyKey: op.idempotencyKey,
+                entityType: op.entityType,
+                entityId: String(allocPayload.bedId),
+                operation: op.operation,
+                status: 'CONFLICT',
+                conflictReason: syncOutcome.conflict,
+              });
+              results.push({
+                idempotencyKey: op.idempotencyKey,
+                status: 'CONFLICT',
+                message: syncOutcome.conflict,
+              });
+              continue;
+            }
+
+            await SyncEvent.create({
+              organizationId,
+              hostelId,
+              deviceId: device.deviceId,
+              idempotencyKey: op.idempotencyKey,
+              entityType: op.entityType,
+              entityId: String(syncOutcome.allocation._id),
+              operation: op.operation,
+              status: 'APPLIED',
+            });
+            results.push({ idempotencyKey: op.idempotencyKey, status: 'APPLIED' });
+          } else if (op.entityType === 'RESIDENT' || op.entityType === 'ADMISSION') {
+            const canWriteRes =
+              req.auth!.roleName === 'SUPER_ADMIN' ||
+              req.auth!.permissions.includes('residents:write') ||
+              req.auth!.permissions.includes('admissions:write');
+            if (!canWriteRes) {
+              throw new Error('Role does not have permission to register residents or admissions.');
+            }
+            const resPayload = op.payload as {
+              fullName?: string;
+              mobile?: string;
+              emergencyContact?: string;
+              monthlyRent?: number;
+              securityDeposit?: number;
+              bedId?: string;
+            };
+            if (!resPayload.fullName || !resPayload.mobile || !resPayload.emergencyContact) {
+              throw new Error('Offline resident/admission requires fullName, mobile, and emergencyContact.');
+            }
+            const dupMobile = await Resident.findOne({
+              hostelId,
+              mobile: resPayload.mobile,
+              status: { $ne: 'VACATED' },
+            }).lean();
+            if (dupMobile) {
+              const reason = `Active resident with mobile ${resPayload.mobile} already exists on cloud (${dupMobile.residentCode}).`;
+              await SyncEvent.create({
+                organizationId,
+                hostelId,
+                deviceId: device.deviceId,
+                idempotencyKey: op.idempotencyKey,
+                entityType: op.entityType,
+                entityId: String(dupMobile._id),
+                operation: op.operation,
+                status: 'CONFLICT',
+                conflictReason: reason,
+              });
+              results.push({ idempotencyKey: op.idempotencyKey, status: 'CONFLICT', message: reason });
+              continue;
+            }
+            if (resPayload.bedId) {
+              const cloudBed = await Bed.findOne({ _id: resPayload.bedId, hostelId }).lean();
+              if (!cloudBed || !['AVAILABLE', 'VACANT'].includes(cloudBed.status)) {
+                const reason = `Requested bed is no longer available on cloud (status: ${cloudBed?.status || 'NOT_FOUND'}). Newer cloud state preserved.`;
+                await SyncEvent.create({
+                  organizationId,
+                  hostelId,
+                  deviceId: device.deviceId,
+                  idempotencyKey: op.idempotencyKey,
+                  entityType: op.entityType,
+                  entityId: String(resPayload.bedId),
+                  operation: op.operation,
+                  status: 'CONFLICT',
+                  conflictReason: reason,
+                });
+                results.push({ idempotencyKey: op.idempotencyKey, status: 'CONFLICT', message: reason });
+                continue;
+              }
+            }
+            const count = await Resident.countDocuments({ hostelId });
+            const createdResident = await Resident.create({
+              organizationId,
+              hostelId,
+              residentCode: `SSBH-${String(count + 1).padStart(4, '0')}`,
+              fullName: resPayload.fullName,
+              mobile: resPayload.mobile,
+              emergencyContact: resPayload.emergencyContact,
+              monthlyRent: Number(resPayload.monthlyRent ?? 6500),
+              securityDeposit: Number(resPayload.securityDeposit ?? 0),
+              status: 'ACTIVE',
+            });
+            await SyncEvent.create({
+              organizationId,
+              hostelId,
+              deviceId: device.deviceId,
+              idempotencyKey: op.idempotencyKey,
+              entityType: op.entityType,
+              entityId: String(createdResident._id),
               operation: op.operation,
               status: 'APPLIED',
             });
@@ -565,7 +1024,7 @@ router.post(
             await SyncEvent.create({
               organizationId,
               hostelId,
-              deviceId: device._id,
+              deviceId: device.deviceId,
               idempotencyKey: op.idempotencyKey,
               entityType: op.entityType,
               entityId: '',
@@ -584,7 +1043,7 @@ router.post(
           await SyncEvent.create({
             organizationId,
             hostelId,
-            deviceId: device._id,
+            deviceId: device.deviceId,
             idempotencyKey: op.idempotencyKey,
             entityType: op.entityType,
             entityId: '',

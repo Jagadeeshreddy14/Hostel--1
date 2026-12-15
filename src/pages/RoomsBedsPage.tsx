@@ -1,292 +1,807 @@
-import React, { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  BarChart3,
+  BedDouble,
+  Clock,
+  LayoutGrid,
+  Plus,
+  Search,
+  TableProperties,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { apiGet, apiSend } from '../lib/apiClient';
-import { formatINR } from '../lib/utils';
+import { useAuth } from '../context/AuthContext';
+import { apiGet } from '../lib/apiClient';
+import {
+  listOutboxConflicts,
+  listProvisionalAllocations,
+  resolveOutboxConflict,
+  type OutboxMutation,
+} from '../lib/offlineDb';
+import { formatDateShort, formatINR } from '../lib/utils';
+import {
+  AllocateBedModal,
+  TransferBedModal,
+  VacateAllocationModal,
+} from '../components/rooms/AllocationWorkflowModals';
+import { RoomVisualGrid, RoomTableView } from '../components/rooms/RoomGridAndTable';
+import {
+  BedManageDialog,
+  RoomDetailsDialog,
+  RoomFormDialog,
+} from '../components/rooms/RoomModals';
+import { RoomOccupancyDashboard } from '../components/rooms/RoomOccupancyDashboard';
+import type {
+  AllocationRecord,
+  BedItem,
+  BedTransferRecord,
+  BuildingOption,
+  FloorOption,
+  RentPlanOption,
+  RoomItem,
+  RoomOccupancyDashboardData,
+} from '../components/rooms/types';
 import { Button } from '../components/ui/button';
-import { Card, CardContent } from '../components/ui/card';
-import { Input, Label, SelectField } from '../components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Input, SelectField } from '../components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
-interface RoomsResponse {
-  items: Array<{
-    _id: string;
-    building: string;
-    floor: number;
-    roomNumber: string;
-    sharingType: 1 | 2 | 3 | 4;
-    monthlyRent: number;
-    status: string;
-    occupiedBeds: number;
-    vacantBeds: number;
-    beds: Array<{
-      _id: string;
-      bedCode: string;
-      status: string;
-      currentResidentId?: { fullName: string; residentCode: string } | null;
-    }>;
-  }>;
-  pagination: { page: number; total: number; totalPages: number };
-}
+type ActiveTab = 'GRID' | 'TABLE' | 'OCCUPANCY' | 'ALLOCATIONS' | 'OFFLINE_QUEUE';
 
 export const RoomsBedsPage: React.FC = () => {
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [sharingFilter, setSharingFilter] = useState('');
-  const [addOpen, setAddOpen] = useState(false);
+  const { user, hasPermission } = useAuth();
+  const isResident = user?.roleName === 'RESIDENT' || user?.role === 'RESIDENT';
 
-  const [roomForm, setRoomForm] = useState({
-    building: 'Main Block',
-    floor: '1',
-    roomNumber: '',
-    sharingType: '3',
-    monthlyRent: '6500',
-  });
+  const canWriteRooms = hasPermission('rooms:write');
+  const canAllocate =
+    hasPermission('rooms:write') || hasPermission('allocations:write');
+  const canManageBedStatus =
+    hasPermission('rooms:write') || hasPermission('beds:maintenance');
+  const canVacate =
+    hasPermission('residents:vacate') || hasPermission('rooms:write');
+  const canApproveReserved = ['SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER'].includes(
+    user?.roleName || user?.role || ''
+  );
+
+  const [tab, setTab] = useState<ActiveTab>('GRID');
+  const [search, setSearch] = useState('');
+  const [buildingFilter, setBuildingFilter] = useState('');
+  const [sharingFilter, setSharingFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+
+  // Modal states
+  const [roomFormOpen, setRoomFormOpen] = useState(false);
+  const [editingRoom, setEditingRoom] = useState<RoomItem | null>(null);
+  const [detailRoom, setDetailRoom] = useState<RoomItem | null>(null);
+  const [bedModalState, setBedModalState] = useState<{
+    open: boolean;
+    room: RoomItem | null;
+    bed: BedItem | null;
+  }>({ open: false, room: null, bed: null });
+
+  const [allocateModalState, setAllocateModalState] = useState<{
+    open: boolean;
+    room: RoomItem | null;
+    bed: BedItem | null;
+  }>({ open: false, room: null, bed: null });
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [vacateTarget, setVacateTarget] = useState<AllocationRecord | null>(null);
+
+  const [provisionalOutbox, setProvisionalOutbox] = useState<OutboxMutation[]>([]);
+  const [outboxConflicts, setOutboxConflicts] = useState<OutboxMutation[]>([]);
+
+  const refreshOfflineState = useCallback(async () => {
+    const [prov, conflicts] = await Promise.all([
+      listProvisionalAllocations(),
+      listOutboxConflicts(),
+    ]);
+    setProvisionalOutbox(prov);
+    setOutboxConflicts(conflicts);
+  }, []);
+
+  useEffect(() => {
+    void refreshOfflineState();
+  }, [refreshOfflineState]);
 
   const roomsQuery = useQuery({
-    queryKey: ['rooms', search, sharingFilter],
+    queryKey: ['rooms', page, search, buildingFilter, sharingFilter, statusFilter],
     queryFn: () =>
-      apiGet<RoomsResponse>(
-        `/api/rooms?limit=50&search=${encodeURIComponent(search)}&sharingType=${encodeURIComponent(sharingFilter)}`
+      apiGet<{
+        items: RoomItem[];
+        pagination: { page: number; limit: number; total: number; totalPages: number };
+      }>(
+        `/api/rooms?page=${page}&limit=30&search=${encodeURIComponent(
+          search
+        )}&building=${encodeURIComponent(buildingFilter)}&sharingType=${encodeURIComponent(
+          sharingFilter
+        )}&status=${encodeURIComponent(statusFilter)}`
       ),
   });
 
-  const createRoomMutation = useMutation({
-    mutationFn: () =>
-      apiSend('/api/rooms', 'POST', {
-        building: roomForm.building,
-        floor: Number(roomForm.floor),
-        roomNumber: roomForm.roomNumber,
-        sharingType: Number(roomForm.sharingType) as 1 | 2 | 3 | 4,
-        monthlyRent: Number(roomForm.monthlyRent),
-      }),
-    onSuccess: () => {
-      toast.success('Room and individual beds created.');
-      setAddOpen(false);
-      setRoomForm({
-        building: 'Main Block',
-        floor: '1',
-        roomNumber: '',
-        sharingType: '3',
-        monthlyRent: '6500',
-      });
-      void queryClient.invalidateQueries({ queryKey: ['rooms'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : 'Room creation failed.'),
+  const occupancyQuery = useQuery({
+    queryKey: ['room-occupancy'],
+    queryFn: () => apiGet<RoomOccupancyDashboardData>('/api/dashboard/room-occupancy'),
+    enabled: !isResident,
   });
 
-  const updateBedStatus = useMutation({
-    mutationFn: ({ bedId, status }: { bedId: string; status: string }) =>
-      apiSend(`/api/beds/${bedId}`, 'PATCH', { status }),
-    onSuccess: () => {
-      toast.success('Bed status updated.');
-      void queryClient.invalidateQueries({ queryKey: ['rooms'] });
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : 'Update failed.'),
+  const buildingsQuery = useQuery({
+    queryKey: ['buildings-dropdown'],
+    queryFn: () => apiGet<{ items: BuildingOption[] }>('/api/buildings'),
+    enabled: !isResident,
   });
+
+  const floorsQuery = useQuery({
+    queryKey: ['floors-dropdown'],
+    queryFn: () => apiGet<{ items: FloorOption[] }>('/api/floors'),
+    enabled: !isResident,
+  });
+
+  const rentPlansQuery = useQuery({
+    queryKey: ['rent-plans-dropdown'],
+    queryFn: () => apiGet<{ items: RentPlanOption[] }>('/api/rent-plans'),
+    enabled: !isResident && canWriteRooms,
+  });
+
+  const allocationsQuery = useQuery({
+    queryKey: ['allocations'],
+    queryFn: () => apiGet<{ items: AllocationRecord[] }>('/api/allocations?limit=100'),
+  });
+
+  const transfersQuery = useQuery({
+    queryKey: ['bed-transfers'],
+    queryFn: () => apiGet<{ items: BedTransferRecord[] }>('/api/bed-transfers?limit=50'),
+  });
+
+  const handleDismissConflict = async (id: string) => {
+    await resolveOutboxConflict(id);
+    toast.success('Conflict item dismissed.');
+    await refreshOfflineState();
+    void queryClient.invalidateQueries();
+  };
+
+  // Resident Self-Service View
+  if (isResident) {
+    const myRoom = roomsQuery.data?.items?.[0];
+    const myAllocations = allocationsQuery.data?.items || [];
+    const myTransfers = transfersQuery.data?.items || [];
+    const activeAlloc = myAllocations.find((a) => a.isActive);
+
+    return (
+      <div className="space-y-5">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base text-[#0B1F3A]">
+              My Assigned Room &amp; Bed
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!myRoom ? (
+              <p className="text-sm text-slate-500">
+                No room or bed is currently assigned to your resident profile.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-sm">
+                <div>
+                  <p className="text-xs text-slate-500">Building &amp; Floor</p>
+                  <p className="font-semibold text-[#0B1F3A]">
+                    {myRoom.building} · Floor {myRoom.floor}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Room Number</p>
+                  <p className="font-mono font-semibold text-[#0B1F3A]">
+                    {myRoom.roomNumber} ({myRoom.sharingType}-Sharing)
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Assigned Bed</p>
+                  <p className="font-mono font-semibold text-[#059669]">
+                    {activeAlloc?.bedId?.bedCode || '—'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Monthly Rent</p>
+                  <p className="font-semibold tabular-nums text-[#0B1F3A]">
+                    {formatINR(activeAlloc?.monthlyRent ?? myRoom.monthlyRent)}
+                  </p>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base text-[#0B1F3A]">My Allocation History</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Room</TableHead>
+                  <TableHead>Bed</TableHead>
+                  <TableHead>Rent</TableHead>
+                  <TableHead>From Date</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {myAllocations.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-6 text-center text-slate-500">
+                      No allocation history recorded.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  myAllocations.map((a) => (
+                    <TableRow key={a._id}>
+                      <TableCell className="font-mono">{a.roomId?.roomNumber}</TableCell>
+                      <TableCell className="font-mono">{a.bedId?.bedCode}</TableCell>
+                      <TableCell className="tabular-nums">{formatINR(a.monthlyRent)}</TableCell>
+                      <TableCell className="tabular-nums">
+                        {formatDateShort(a.allocationDate || a.allocatedAt || '')}
+                      </TableCell>
+                      <TableCell className="font-medium">{a.allocationStatus}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {myTransfers.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base text-[#0B1F3A]">My Bed Transfer History</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>From Bed</TableHead>
+                    <TableHead>To Bed</TableHead>
+                    <TableHead>Transfer Date</TableHead>
+                    <TableHead>Reason</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {myTransfers.map((t) => (
+                    <TableRow key={t._id}>
+                      <TableCell className="font-mono">
+                        {t.fromRoomId?.roomNumber} / {t.fromBedId?.bedCode}
+                      </TableCell>
+                      <TableCell className="font-mono">
+                        {t.toRoomId?.roomNumber} / {t.toBedId?.bedCode}
+                      </TableCell>
+                      <TableCell className="tabular-nums">{formatDateShort(t.transferDate)}</TableCell>
+                      <TableCell>{t.reason}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  const rooms = roomsQuery.data?.items || [];
+  const allAllocations = allocationsQuery.data?.items || [];
+  const activeAllocations = allAllocations.filter((a) => a.isActive);
+  const transfers = transfersQuery.data?.items || [];
+  const provisionalPendingCount = provisionalOutbox.length + outboxConflicts.length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      {/* Top Action & View Switcher */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('GRID')}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              tab === 'GRID'
+                ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Visual Grid
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('TABLE')}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              tab === 'TABLE'
+                ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <TableProperties className="h-3.5 w-3.5" />
+            Room Table
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('OCCUPANCY')}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              tab === 'OCCUPANCY'
+                ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Occupancy Dashboard
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('ALLOCATIONS')}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              tab === 'ALLOCATIONS'
+                ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <BedDouble className="h-3.5 w-3.5" />
+            Allocations &amp; Transfers ({activeAllocations.length})
+          </button>
+          {provisionalPendingCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setTab('OFFLINE_QUEUE')}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                tab === 'OFFLINE_QUEUE'
+                  ? 'border-[#D97706] bg-[#D97706] text-white'
+                  : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              Provisional / Conflicts ({provisionalPendingCount})
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canAllocate && (
+            <>
+              <Button
+                variant="emerald"
+                size="sm"
+                onClick={() => setAllocateModalState({ open: true, room: null, bed: null })}
+              >
+                <BedDouble className="h-4 w-4" />
+                Allocate Bed
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={activeAllocations.length === 0}
+                onClick={() => setTransferOpen(true)}
+              >
+                <ArrowRightLeft className="h-4 w-4" />
+                Transfer Bed
+              </Button>
+            </>
+          )}
+          {canWriteRooms && (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => {
+                setEditingRoom(null);
+                setRoomFormOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Add Room
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Sync conflict callout if any */}
+      {outboxConflicts.length > 0 && tab !== 'OFFLINE_QUEUE' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+            <span>
+              {outboxConflicts.length} offline operation(s) detected a cloud conflict and were NOT
+              overwritten. Review them in the Provisional / Conflicts tab.
+            </span>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setTab('OFFLINE_QUEUE')}>
+            Review Conflicts
+          </Button>
+        </div>
+      )}
+
+      {/* Search & Filters for Grid and Table */}
+      {(tab === 'GRID' || tab === 'TABLE') && (
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search room or building..."
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search room no, name, block..."
               className="pl-9"
             />
           </div>
+
+          <SelectField
+            value={buildingFilter}
+            onChange={(e) => {
+              setBuildingFilter(e.target.value);
+              setPage(1);
+            }}
+            className="w-44"
+            aria-label="Filter building"
+          >
+            <option value="">All Buildings</option>
+            {(buildingsQuery.data?.items || []).map((b) => (
+              <option key={b._id} value={b.name}>
+                {b.name}
+              </option>
+            ))}
+          </SelectField>
+
           <SelectField
             value={sharingFilter}
-            onChange={(e) => setSharingFilter(e.target.value)}
-            className="w-44"
+            onChange={(e) => {
+              setSharingFilter(e.target.value);
+              setPage(1);
+            }}
+            className="w-40"
             aria-label="Filter sharing capacity"
           >
-            <option value="">All Sharing Types</option>
+            <option value="">All Sharing</option>
             <option value="1">1-Sharing</option>
             <option value="2">2-Sharing</option>
             <option value="3">3-Sharing</option>
             <option value="4">4-Sharing</option>
           </SelectField>
-        </div>
 
-        <Button variant="emerald" onClick={() => setAddOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Add Room
-        </Button>
-      </div>
-
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Building</TableHead>
-                <TableHead>Floor</TableHead>
-                <TableHead>Room</TableHead>
-                <TableHead>Sharing</TableHead>
-                <TableHead>Rent / Bed</TableHead>
-                <TableHead>Occupancy</TableHead>
-                <TableHead>Individual Beds</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {roomsQuery.isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={7}>
-                    <Skeleton className="h-6 w-full" />
-                  </TableCell>
-                </TableRow>
-              ) : (roomsQuery.data?.items.length ?? 0) === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-10 text-center text-slate-500">
-                    No rooms configured yet. Click &quot;Add Room&quot; to auto-generate beds for 1-4 sharing rooms.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                roomsQuery.data?.items.map((room) => (
-                  <TableRow key={room._id} className="align-top">
-                    <TableCell className="font-medium text-slate-900">{room.building}</TableCell>
-                    <TableCell className="tabular-nums">Floor {room.floor}</TableCell>
-                    <TableCell className="font-mono font-semibold text-[#0B1F3A]">
-                      {room.roomNumber}
-                    </TableCell>
-                    <TableCell className="tabular-nums">{room.sharingType}-Sharing</TableCell>
-                    <TableCell className="tabular-nums">{formatINR(room.monthlyRent)}</TableCell>
-                    <TableCell className="tabular-nums">
-                      {room.occupiedBeds} / {room.beds.length} occupied
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-2">
-                        {room.beds.map((b) => (
-                          <div
-                            key={b._id}
-                            className="flex items-center gap-2 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px]"
-                          >
-                            <span className="font-mono font-semibold text-[#0B1F3A]">
-                              {b.bedCode}
-                            </span>
-                            <span
-                              className={
-                                b.status === 'VACANT'
-                                  ? 'text-[#059669] font-medium'
-                                  : b.status === 'OCCUPIED'
-                                  ? 'text-[#0B1F3A] font-medium'
-                                  : 'text-amber-700'
-                              }
-                            >
-                              {b.status}
-                            </span>
-                            {b.status !== 'OCCUPIED' && (
-                              <button
-                                type="button"
-                                className="underline text-slate-500 hover:text-slate-900"
-                                onClick={() =>
-                                  updateBedStatus.mutate({
-                                    bedId: b._id,
-                                    status: b.status === 'MAINTENANCE' ? 'VACANT' : 'MAINTENANCE',
-                                  })
-                                }
-                              >
-                                {b.status === 'MAINTENANCE' ? 'Set Vacant' : 'Maint.'}
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add Hostel Room &amp; Beds</DialogTitle>
-            <DialogDescription>
-              Automatically creates individual bed records (A, B, C, D) matching the sharing capacity.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              createRoomMutation.mutate();
+          <SelectField
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
             }}
-            className="space-y-4"
+            className="w-40"
+            aria-label="Filter room status"
           >
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Building</Label>
-                <Input
-                  required
-                  value={roomForm.building}
-                  onChange={(e) => setRoomForm({ ...roomForm, building: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Floor</Label>
-                <Input
-                  type="number"
-                  required
-                  min={0}
-                  value={roomForm.floor}
-                  onChange={(e) => setRoomForm({ ...roomForm, floor: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <Label>Room No.</Label>
-                <Input
-                  required
-                  placeholder="101"
-                  value={roomForm.roomNumber}
-                  onChange={(e) => setRoomForm({ ...roomForm, roomNumber: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Sharing</Label>
-                <SelectField
-                  value={roomForm.sharingType}
-                  onChange={(e) => setRoomForm({ ...roomForm, sharingType: e.target.value })}
-                >
-                  <option value="1">1-Sharing</option>
-                  <option value="2">2-Sharing</option>
-                  <option value="3">3-Sharing</option>
-                  <option value="4">4-Sharing</option>
-                </SelectField>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Rent / Bed</Label>
-                <Input
-                  type="number"
-                  required
-                  min={0}
-                  value={roomForm.monthlyRent}
-                  onChange={(e) => setRoomForm({ ...roomForm, monthlyRent: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
-                Cancel
+            <option value="">All Statuses</option>
+            <option value="AVAILABLE">Available</option>
+            <option value="OCCUPIED">Occupied</option>
+            <option value="FULL">Full</option>
+            <option value="MAINTENANCE">Maintenance</option>
+            <option value="INACTIVE">Inactive</option>
+          </SelectField>
+        </div>
+      )}
+
+      {/* Main View Content */}
+      {tab === 'GRID' && (
+        <RoomVisualGrid
+          rooms={rooms}
+          isLoading={roomsQuery.isLoading}
+          provisionalOutbox={provisionalOutbox}
+          canWriteRooms={canWriteRooms}
+          canAllocate={canAllocate}
+          canManageBedStatus={canManageBedStatus}
+          onViewRoom={(r) => setDetailRoom(r)}
+          onEditRoom={(r) => {
+            setEditingRoom(r);
+            setRoomFormOpen(true);
+          }}
+          onManageBed={(r, b) => setBedModalState({ open: true, room: r, bed: b || null })}
+          onAllocateBed={(r, b) => setAllocateModalState({ open: true, room: r, bed: b })}
+        />
+      )}
+
+      {tab === 'TABLE' && (
+        <RoomTableView
+          rooms={rooms}
+          isLoading={roomsQuery.isLoading}
+          canWriteRooms={canWriteRooms}
+          canAllocate={canAllocate}
+          canManageBedStatus={canManageBedStatus}
+          onViewRoom={(r) => setDetailRoom(r)}
+          onEditRoom={(r) => {
+            setEditingRoom(r);
+            setRoomFormOpen(true);
+          }}
+          onManageBed={(r, b) => setBedModalState({ open: true, room: r, bed: b || null })}
+          onAllocateBed={(r, b) => setAllocateModalState({ open: true, room: r, bed: b })}
+        />
+      )}
+
+      {(tab === 'GRID' || tab === 'TABLE') &&
+        roomsQuery.data &&
+        roomsQuery.data.pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between text-xs text-slate-600">
+            <span className="tabular-nums">
+              Page {roomsQuery.data.pagination.page} of {roomsQuery.data.pagination.totalPages} ·{' '}
+              {roomsQuery.data.pagination.total} rooms
+            </span>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                Previous
               </Button>
-              <Button type="submit" variant="emerald" disabled={createRoomMutation.isPending}>
-                Create Room
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= roomsQuery.data.pagination.totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
               </Button>
             </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+          </div>
+        )}
+
+      {tab === 'OCCUPANCY' && (
+        <RoomOccupancyDashboard data={occupancyQuery.data} isLoading={occupancyQuery.isLoading} />
+      )}
+
+      {tab === 'ALLOCATIONS' && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base text-[#0B1F3A]">
+                Bed Allocations ({allAllocations.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Resident</TableHead>
+                    <TableHead>Room &amp; Bed</TableHead>
+                    <TableHead>Monthly Rent</TableHead>
+                    <TableHead>Allocated Date</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {allAllocations.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-8 text-center text-slate-500">
+                        No bed allocations recorded yet.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    allAllocations.map((a) => (
+                      <TableRow key={a._id}>
+                        <TableCell>
+                          <p className="font-medium text-slate-900">{a.residentId?.fullName}</p>
+                          <p className="font-mono text-[11px] text-slate-500">
+                            {a.residentId?.residentCode}
+                          </p>
+                        </TableCell>
+                        <TableCell className="font-mono">
+                          {a.roomId?.building} · Room {a.roomId?.roomNumber} ·{' '}
+                          <strong className="text-[#0B1F3A]">{a.bedId?.bedCode}</strong>
+                        </TableCell>
+                        <TableCell className="tabular-nums">{formatINR(a.monthlyRent)}</TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatDateShort(a.allocationDate || a.allocatedAt || '')}
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`text-xs font-semibold ${
+                              a.allocationStatus === 'ACTIVE'
+                                ? 'text-[#059669]'
+                                : a.allocationStatus === 'TRANSFERRED'
+                                ? 'text-[#0B1F3A]'
+                                : 'text-slate-500'
+                            }`}
+                          >
+                            {a.allocationStatus}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right space-x-2 whitespace-nowrap">
+                          {a.isActive && canVacate && (
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => setVacateTarget(a)}
+                            >
+                              Vacate &amp; Release
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base text-[#0B1F3A]">
+                Bed Transfer History ({transfers.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Resident</TableHead>
+                    <TableHead>From Bed</TableHead>
+                    <TableHead>To Bed</TableHead>
+                    <TableHead>Transfer Date</TableHead>
+                    <TableHead>Reason</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {transfers.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-8 text-center text-slate-500">
+                        No bed transfers recorded yet.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    transfers.map((t) => (
+                      <TableRow key={t._id}>
+                        <TableCell className="font-medium text-slate-900">
+                          {t.residentId?.fullName} ({t.residentId?.residentCode})
+                        </TableCell>
+                        <TableCell className="font-mono">
+                          Room {t.fromRoomId?.roomNumber} / {t.fromBedId?.bedCode}
+                        </TableCell>
+                        <TableCell className="font-mono font-semibold text-[#059669]">
+                          Room {t.toRoomId?.roomNumber} / {t.toBedId?.bedCode}
+                        </TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatDateShort(t.transferDate)}
+                        </TableCell>
+                        <TableCell>{t.reason}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'OFFLINE_QUEUE' && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base text-[#0B1F3A]">
+                Offline Provisional Bed Allocations &amp; Sync Conflicts
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {provisionalOutbox.length === 0 && outboxConflicts.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  No provisional allocations or sync conflicts pending.
+                </p>
+              ) : (
+                [...outboxConflicts, ...provisionalOutbox.filter((p) => p.status === 'PENDING')].map(
+                  (item) => (
+                    <div
+                      key={item.id}
+                      className={`flex flex-col gap-2 rounded-md border p-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
+                        item.status === 'PENDING'
+                          ? 'border-amber-200 bg-amber-50/40'
+                          : 'border-red-200 bg-red-50/40'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-semibold text-[#0B1F3A]">
+                          {item.entityType} ·{' '}
+                          {item.status === 'PENDING'
+                            ? 'Provisional (Pending Cloud Validation)'
+                            : `Conflict (${item.status})`}
+                        </p>
+                        <p className="text-slate-600 mt-0.5">
+                          {item.entityType === 'BED_ALLOCATION'
+                            ? `Resident: ${String(
+                                item.payload?.residentName || item.payload?.residentId
+                              )} · Room ${String(item.payload?.roomNumber || '—')} / Bed ${String(
+                                item.payload?.bedCode || item.payload?.bedId
+                              )}`
+                            : JSON.stringify(item.payload)}
+                        </p>
+                        {item.errorMessage && (
+                          <p className="mt-1 font-medium text-red-700">{item.errorMessage}</p>
+                        )}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleDismissConflict(item.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Dismiss
+                      </Button>
+                    </div>
+                  )
+                )
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Modals */}
+      <RoomFormDialog
+        open={roomFormOpen}
+        onOpenChange={setRoomFormOpen}
+        editingRoom={editingRoom}
+        buildings={buildingsQuery.data?.items || []}
+        floors={floorsQuery.data?.items || []}
+        rentPlans={rentPlansQuery.data?.items || []}
+      />
+
+      <RoomDetailsDialog
+        room={detailRoom}
+        onClose={() => setDetailRoom(null)}
+        canWriteRooms={canWriteRooms}
+        canManageBedStatus={canManageBedStatus}
+        canAllocate={canAllocate}
+        onEditRoom={(r) => {
+          setDetailRoom(null);
+          setEditingRoom(r);
+          setRoomFormOpen(true);
+        }}
+        onManageBed={(r, b) => setBedModalState({ open: true, room: r, bed: b || null })}
+        onAllocateBed={(r, b) => {
+          setDetailRoom(null);
+          setAllocateModalState({ open: true, room: r, bed: b });
+        }}
+      />
+
+      <BedManageDialog
+        open={bedModalState.open}
+        onOpenChange={(open) => setBedModalState((prev) => ({ ...prev, open }))}
+        room={bedModalState.room}
+        bed={bedModalState.bed}
+        canWriteRooms={canWriteRooms}
+      />
+
+      <AllocateBedModal
+        open={allocateModalState.open}
+        onOpenChange={(open) => setAllocateModalState((prev) => ({ ...prev, open }))}
+        rooms={rooms}
+        initialRoom={allocateModalState.room}
+        initialBed={allocateModalState.bed}
+        canApproveReserved={canApproveReserved}
+        onOfflineQueued={() => void refreshOfflineState()}
+      />
+
+      <TransferBedModal
+        open={transferOpen}
+        onOpenChange={setTransferOpen}
+        rooms={rooms}
+        activeAllocations={activeAllocations}
+      />
+
+      <VacateAllocationModal
+        allocation={vacateTarget}
+        onClose={() => setVacateTarget(null)}
+      />
     </div>
   );
 };

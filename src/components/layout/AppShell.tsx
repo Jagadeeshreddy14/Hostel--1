@@ -23,6 +23,16 @@ import {
   WifiOff,
   RefreshCw,
   LogOut,
+  Shield,
+  Laptop,
+  KeyRound,
+  UsersRound,
+  Building,
+  Layers,
+  Sparkles,
+  IndianRupee,
+  WalletCards,
+  ScrollText,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
@@ -30,25 +40,83 @@ import { flushOfflineOutbox } from '../../lib/apiClient';
 import { getSyncMetadata } from '../../lib/offlineDb';
 import { Button } from '../ui/button';
 
-export const SIDEBAR_ROUTES = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/residents', label: 'Residents', icon: Users },
-  { to: '/admissions', label: 'Admissions', icon: UserPlus },
-  { to: '/rooms-beds', label: 'Rooms & Beds', icon: BedDouble },
-  { to: '/payments', label: 'Payments', icon: CreditCard },
-  { to: '/expenses', label: 'Expenses', icon: ReceiptIndianRupee },
-  { to: '/staff', label: 'Staff', icon: UserCog },
-  { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
-  { to: '/maintenance', label: 'Maintenance', icon: Wrench },
-  { to: '/visitors', label: 'Visitors', icon: UserCheck },
-  { to: '/food-management', label: 'Food Management', icon: Utensils },
-  { to: '/reports', label: 'Reports', icon: FileBarChart2 },
-  { to: '/notifications', label: 'Notifications', icon: Bell },
-  { to: '/settings', label: 'Settings', icon: Settings },
-] as const;
+export interface SidebarRouteItem {
+  to: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  permission: string | null;
+  anyPermissions?: string[];
+  roles?: string[];
+  excludeRoles?: string[];
+}
+
+export const SIDEBAR_ROUTES: SidebarRouteItem[] = [
+  {
+    to: '/admin/dashboard',
+    label: 'Admin Dashboard',
+    icon: LayoutDashboard,
+    permission: null,
+    excludeRoles: ['RESIDENT'],
+  },
+  {
+    to: '/resident/dashboard',
+    label: 'Resident Dashboard',
+    icon: LayoutDashboard,
+    permission: null,
+    roles: ['RESIDENT'],
+  },
+  { to: '/residents', label: 'Residents', icon: Users, permission: 'residents:read' },
+  { to: '/admissions', label: 'Admissions', icon: UserPlus, permission: 'admissions:read' },
+  { to: '/rooms-beds', label: 'Rooms & Beds', icon: BedDouble, permission: 'rooms:read' },
+  { to: '/payments', label: 'Payments', icon: CreditCard, permission: 'payments:read' },
+  { to: '/expenses', label: 'Expenses', icon: ReceiptIndianRupee, permission: 'expenses:read' },
+  { to: '/staff', label: 'Staff', icon: UserCog, permission: 'staff:read' },
+  { to: '/attendance', label: 'Attendance', icon: CalendarCheck, permission: 'attendance:read' },
+  { to: '/maintenance', label: 'Maintenance', icon: Wrench, permission: 'maintenance:read' },
+  { to: '/visitors', label: 'Visitors', icon: UserCheck, permission: 'visitors:read' },
+  { to: '/food-management', label: 'Food Management', icon: Utensils, permission: 'food:read' },
+  { to: '/reports', label: 'Reports', icon: FileBarChart2, permission: 'reports:view' },
+  { to: '/notifications', label: 'Notifications', icon: Bell, permission: 'notifications:read' },
+  { to: '/hostel-profile', label: 'Hostel Profile', icon: Building2, permission: 'hostel:configure' },
+  {
+    to: '/buildings',
+    label: 'Buildings',
+    icon: Building,
+    permission: null,
+    anyPermissions: ['hostel:configure', 'rooms:read'],
+  },
+  {
+    to: '/floors',
+    label: 'Floors',
+    icon: Layers,
+    permission: null,
+    anyPermissions: ['hostel:configure', 'rooms:read'],
+  },
+  { to: '/facilities', label: 'Facilities', icon: Sparkles, permission: null },
+  {
+    to: '/rent-configuration',
+    label: 'Rent Plans',
+    icon: IndianRupee,
+    permission: null,
+    anyPermissions: ['hostel:configure', 'invoices:read', 'admissions:read', 'payments:approve'],
+  },
+  {
+    to: '/payment-settings',
+    label: 'Payment Settings',
+    icon: WalletCards,
+    permission: null,
+    anyPermissions: ['hostel:configure', 'payments:submit', 'payments:approve'],
+  },
+  { to: '/hostel-policies', label: 'Hostel Policies', icon: ScrollText, permission: null },
+  { to: '/users', label: 'Users & Access', icon: UsersRound, permission: 'users:read' },
+  { to: '/roles', label: 'Roles & Permissions', icon: Shield, permission: 'roles:manage' },
+  { to: '/devices', label: 'Devices & Sessions', icon: Laptop, permission: null },
+  { to: '/change-password', label: 'Change Password', icon: KeyRound, permission: null },
+  { to: '/settings', label: 'General Settings', icon: Settings, permission: 'hostel:configure' },
+];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, logout } = useAuth();
+  const { user, authMode, hasPermission, logout } = useAuth();
   const location = useLocation();
   const queryClient = useQueryClient();
 
@@ -112,8 +180,41 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     };
   }, []);
 
+  const roleName = user?.roleName || user?.role || '';
+  const isResidentRole = roleName === 'RESIDENT';
+
+  const RESIDENT_ROUTE_LABELS: Record<string, string> = {
+    '/resident/dashboard': 'Resident Dashboard',
+    '/residents': 'My Profile & KYC',
+    '/rooms-beds': 'My Room & Bed',
+    '/payments': 'My Rent & Payments',
+    '/maintenance': 'Complaints & Repairs',
+    '/food-management': 'Mess Menu',
+    '/payment-settings': 'Payment UPI & Bank',
+  };
+
+  const getRouteLabel = (item: SidebarRouteItem) =>
+    isResidentRole ? RESIDENT_ROUTE_LABELS[item.to] ?? item.label : item.label;
+
+  const visibleRoutes = SIDEBAR_ROUTES.filter((item) => {
+    if (item.roles && !item.roles.includes(roleName)) {
+      return false;
+    }
+    if (item.excludeRoles && item.excludeRoles.includes(roleName)) {
+      return false;
+    }
+    if (item.anyPermissions && item.anyPermissions.length > 0) {
+      return item.anyPermissions.some((perm) => hasPermission(perm));
+    }
+    return !item.permission || hasPermission(item.permission);
+  });
+
   const currentNav =
-    SIDEBAR_ROUTES.find((r) => location.pathname.startsWith(r.to)) ?? SIDEBAR_ROUTES[0];
+    visibleRoutes.find((r) => location.pathname.startsWith(r.to)) ??
+    SIDEBAR_ROUTES.find((r) => location.pathname.startsWith(r.to)) ??
+    visibleRoutes[0] ??
+    SIDEBAR_ROUTES[0];
+  const currentTitle = getRouteLabel(currentNav);
 
   return (
     <div className="flex min-h-screen bg-white text-slate-900">
@@ -159,7 +260,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
 
         <nav className="flex-1 overflow-y-auto space-y-0.5 px-3 py-3" aria-label="Primary Sidebar">
-          {SIDEBAR_ROUTES.map((item) => {
+          {visibleRoutes.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -175,16 +276,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 }
               >
                 <Icon className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate">{getRouteLabel(item)}</span>
               </NavLink>
             );
           })}
         </nav>
 
         <div className="border-t border-white/10 px-4 py-3 text-xs text-slate-300">
-          <div className="font-medium text-white truncate">{user?.fullName || 'Operator'}</div>
-          <div className="mt-0.5 text-[11px] text-emerald-400 font-mono">
-            {user?.roleName || 'HOSTEL_ADMIN'}
+          <div className="font-medium text-white truncate">
+            {user?.name || user?.fullName || 'Operator'}
+          </div>
+          <div className="mt-0.5 text-[11px] text-emerald-400">
+            {user?.roleLabel || user?.role || 'Hostel Admin'}
           </div>
         </div>
       </aside>
@@ -207,7 +310,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <span className="hidden md:inline text-slate-300" aria-hidden="true">
                 /
               </span>
-              <h1 className="truncate font-semibold text-[#0B1F3A]">{currentNav.label}</h1>
+              <h1 className="truncate font-semibold text-[#0B1F3A]">{currentTitle}</h1>
             </div>
           </div>
 
@@ -218,11 +321,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               ) : (
                 <WifiOff className="h-3.5 w-3.5 text-[#D97706]" />
               )}
-              <span>{isOnline ? 'Online' : 'Offline Mode'}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                Pending Sync: {syncMeta.pendingCount}
+              <span>
+                {authMode === 'OFFLINE_TRUSTED'
+                  ? 'Offline Trusted'
+                  : isOnline
+                  ? 'Online'
+                  : 'Offline Mode'}
               </span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">Pending Sync: {syncMeta.pendingCount}</span>
               {syncMeta.lastSyncAt && (
                 <>
                   <span aria-hidden="true" className="hidden xl:inline">
@@ -246,7 +353,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </Button>
 
             {user && (
-              <Button variant="ghost" size="sm" onClick={logout} title="Sign Out">
+              <Button variant="ghost" size="sm" onClick={() => void logout()} title="Sign Out">
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Sign Out</span>
               </Button>
@@ -254,9 +361,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </header>
 
-        {!isOnline && (
+        {(!isOnline || authMode === 'OFFLINE_TRUSTED') && (
           <div className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-xs text-amber-900">
-            Offline mode active — viewing cached records. Permitted operations will queue locally and sync automatically when internet returns without overwriting cloud conflicts.
+            {authMode === 'OFFLINE_TRUSTED'
+              ? 'Offline trusted session active — viewing cached data. Payment approvals, user/role administration, device revocation, and password changes remain locked until re-verified online.'
+              : 'Offline mode active — viewing cached records. Permitted operations will queue locally and sync automatically when internet returns without overwriting cloud conflicts.'}
           </div>
         )}
 
