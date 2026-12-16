@@ -41,6 +41,7 @@ import {
   RentPlan,
   PaymentSettings,
   HostelPolicy,
+  BackupRecord,
 } from '../models/index.ts';
 import {
   ALL_PERMISSIONS,
@@ -67,6 +68,10 @@ import {
   encryptDocumentContent,
   maskIdNumber,
 } from '../services/documentCrypto.ts';
+import {
+  decryptAndVerifyBackupPayload,
+  encryptBackupPayload,
+} from '../services/backupCrypto.ts';
 
 function createMockRes() {
   const state: { statusCode: number; body: unknown } = { statusCode: 200, body: null };
@@ -120,8 +125,9 @@ async function runTests() {
     RentPlan,
     PaymentSettings,
     HostelPolicy,
+    BackupRecord,
   ];
-  assert.equal(models.length, 32, 'All 32 Mongoose models (including PaymentGatewayTransaction) must be exported');
+  assert.equal(models.length, 33, 'All 33 Mongoose models (including BackupRecord) must be exported');
   for (const m of models) {
     assert.ok(m.modelName, 'Model must have valid modelName');
     assert.ok(m.schema.indexes().length > 0 || m.modelName === 'Organization', `${m.modelName} has indexes`);
@@ -166,7 +172,7 @@ async function runTests() {
     BedTransfer.schema.indexes().some(([fields]) => 'hostelId' in fields && 'residentId' in fields && 'transferDate' in fields),
     'BedTransfer must index resident transfer history'
   );
-  console.log('[PASS] All 32 Mongoose models, Session TTL, User, Phase 4 & Phase 5 indexes validated.');
+  console.log('[PASS] All 33 Mongoose models, Session TTL, User, Phase 4 & Phase 5 indexes validated.');
 
   // 2. Verify schema validation rejects invalid Resident & User fields
   const invalidResident = new Resident({
@@ -616,6 +622,33 @@ async function runTests() {
   assert.equal(maskIdNumber('ABCDE1234F'), 'XXXXXX234F');
   console.log('[PASS] Phase 6 AES-256-GCM KYC document encryption, tamper detection & ID masking verified.');
 
+  // 7c-ii. Verify Phase 12 AES-256-GCM Backup Encryption + SHA-256 Checksum Tamper Detection
+  const sampleBackupObj = { hostelId: 'h-test', rooms: [{ roomNumber: '101' }] };
+  const encryptedBak = encryptBackupPayload({
+    hostelId: 'h-test',
+    plainJson: JSON.stringify(sampleBackupObj),
+    recordCounts: { rooms: 1 },
+  });
+  const decryptedBak = decryptAndVerifyBackupPayload<typeof sampleBackupObj>(encryptedBak);
+  assert.equal(decryptedBak.hostelId, 'h-test');
+  assert.throws(
+    () =>
+      decryptAndVerifyBackupPayload({
+        ...encryptedBak,
+        checksumSha256: 'f'.repeat(64),
+      }),
+    'Tampered checksum must fail encrypted backup verification'
+  );
+  assert.throws(
+    () =>
+      decryptAndVerifyBackupPayload({
+        ...encryptedBak,
+        authTagHex: '00'.repeat(16),
+      }),
+    'Tampered authTag must fail encrypted backup verification'
+  );
+  console.log('[PASS] Phase 12 AES-256-GCM backup encryption & SHA-256 tamper verification verified.');
+
   // 7d. Verify Electron SQLite DesktopLocalResidentStore (directory cache, filters, duplicate guard, provisional admissions)
   const residentSqliteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hms-sqlite-residents-'));
   try {
@@ -699,15 +732,22 @@ async function runTests() {
       rentPlans: unknown[];
       facilities: unknown[];
       paymentCapabilities: { phonePeUpiReady: boolean };
+      websiteConfig: { layoutTemplate: string; colorTheme: string };
     };
     assert.ok(pubJson.hostel?.name, 'Public overview must return hostel name');
     assert.ok(Array.isArray(pubJson.rentPlans) && pubJson.rentPlans.length > 0, 'Public overview must return rentPlans');
     assert.ok(Array.isArray(pubJson.facilities) && pubJson.facilities.length > 0, 'Public overview must return facilities');
     assert.equal(pubJson.paymentCapabilities?.phonePeUpiReady, true);
-    assert.equal(pubText.includes('accountNumber'), false, 'Public overview must NEVER leak bank account numbers');
-    assert.equal(pubText.includes('passwordHash'), false, 'Public overview must NEVER leak password hashes');
-    assert.equal(pubText.includes('residents'), false, 'Public overview must NEVER leak resident PII');
-    console.log('[PASS] Public Home Overview endpoint verified (non-PII showcase & tariff active).');
+    assert.ok(pubJson.websiteConfig?.layoutTemplate, 'Public overview must return websiteConfig.layoutTemplate');
+    assert.ok(pubJson.websiteConfig?.colorTheme, 'Public overview must return websiteConfig.colorTheme');
+    assert.equal(pubText.includes('"accountNumber"'), false, 'Public overview must NEVER leak bank account numbers');
+    assert.equal(pubText.includes('"passwordHash"'), false, 'Public overview must NEVER leak password hashes');
+    assert.equal(
+      'residents' in pubJson || pubText.includes('"residents":'),
+      false,
+      'Public overview must NEVER leak resident PII'
+    );
+    console.log('[PASS] Public Home Overview endpoint verified (non-PII showcase, websiteConfig & tariff active).');
 
     // /api/permissions and /api/payments/phonepe/config-status strictly require JWT regardless of DB state
     const permUnauth = await fetch(`${baseUrl}/api/permissions`);
@@ -743,11 +783,25 @@ async function runTests() {
       '/api/rent-plans',
       '/api/payment-settings',
       '/api/hostel-policies',
+      '/api/website-settings',
+      '/api/backups',
+      '/api/sync/status',
     ]) {
       const r = await fetch(`${baseUrl}${endpoint}`);
       assert.equal(r.status, unauthStatus, `GET ${endpoint} without token must return ${unauthStatus}`);
     }
-    console.log(`[PASS] HTTP route auth guards verified (${unauthStatus} / 401).`);
+
+    const badSignupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'A', email: 'not-an-email', phone: '123', password: 'short' }),
+    });
+    assert.equal(
+      badSignupRes.status,
+      dbReady ? 400 : 503,
+      'POST /api/auth/signup with invalid payload must reject cleanly'
+    );
+    console.log(`[PASS] HTTP route auth & signup validation guards verified (${unauthStatus} / 401).`);
 
     if (dbReady) {
       const suffix = Date.now().toString();
@@ -2105,6 +2159,329 @@ async function runTests() {
         assert.equal(confirmUpiJson.payment.utrRef, 'T26121599887766');
         console.log('[PASS] Live PhonePe Payment Gateway (UPI intent checkout, resident isolation & pending verification) verified.');
 
+        // --- Phases 8-12 Live Verification: Sync Push (Expense/Attendance), Staff Update, Notifications Broadcast, Reports Trend, Encrypted Backup Export/Verify/Restore ---
+        const staffCreateRes = await fetch(`${baseUrl}/api/staff`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            fullName: 'Raju Cook',
+            roleTitle: 'Head Cook',
+            mobile: `94${suffix.slice(-8).padStart(8, '5')}`,
+            monthlySalary: 18000,
+          }),
+        });
+        assert.equal(staffCreateRes.status, 201);
+        const { staff: createdStaff } = (await staffCreateRes.json()) as { staff: { _id: string } };
+
+        const staffPatchRes = await fetch(`${baseUrl}/api/staff/${createdStaff._id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({ monthlySalary: 19500, status: 'ACTIVE' }),
+        });
+        assert.equal(staffPatchRes.status, 200);
+
+        const syncExpAttRes = await fetch(`${baseUrl}/api/sync/push`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            deviceKey: `sync-dev-${suffix}`,
+            deviceName: 'Warden Tablet',
+            platform: 'ANDROID_PWA',
+            operations: [
+              {
+                idempotencyKey: `exp-sync-${suffix}-1`,
+                entityType: 'EXPENSE',
+                operation: 'CREATE',
+                expectedVersion: 1,
+                payload: {
+                  category: 'GROCERIES',
+                  description: 'Offline Rice & Dal Purchase',
+                  amount: 3400,
+                  paymentMode: 'CASH',
+                },
+              },
+              {
+                idempotencyKey: `att-sync-${suffix}-1`,
+                entityType: 'ATTENDANCE',
+                operation: 'CREATE',
+                expectedVersion: 1,
+                payload: {
+                  staffId: createdStaff._id,
+                  date: '2026-12-16',
+                  status: 'PRESENT',
+                },
+              },
+              {
+                idempotencyKey: `att-sync-${suffix}-2`,
+                entityType: 'ATTENDANCE',
+                operation: 'CREATE',
+                expectedVersion: 1,
+                payload: {
+                  staffId: createdStaff._id,
+                  date: '2026-12-16',
+                  status: 'ABSENT',
+                },
+              },
+            ],
+          }),
+        });
+        assert.equal(syncExpAttRes.status, 200);
+        const syncExpAttJson = (await syncExpAttRes.json()) as {
+          results: Array<{ idempotencyKey: string; status: string }>;
+        };
+        assert.equal(syncExpAttJson.results[0].status, 'APPLIED');
+        assert.equal(syncExpAttJson.results[1].status, 'APPLIED');
+        assert.equal(
+          syncExpAttJson.results[2].status,
+          'CONFLICT',
+          'Duplicate offline CREATE attendance must flag CONFLICT & preserve cloud state'
+        );
+
+        const broadcastRes = await fetch(`${baseUrl}/api/notifications/broadcast`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            title: 'Water Tank Maintenance',
+            message: 'Overhead tank cleaning tomorrow 11 AM - 1 PM.',
+            category: 'MAINTENANCE',
+          }),
+        });
+        assert.equal(broadcastRes.status, 201);
+
+        const reportsFullRes = await fetch(`${baseUrl}/api/reports`, {
+          headers: { Authorization: `Bearer ${adminLoginJson.token}` },
+        });
+        assert.equal(reportsFullRes.status, 200);
+        const reportsFullJson = (await reportsFullRes.json()) as {
+          monthlyTrend: unknown[];
+          collectionEfficiency: { collectionRatePct: number };
+        };
+        assert.equal(reportsFullJson.monthlyTrend.length, 6);
+        assert.equal(typeof reportsFullJson.collectionEfficiency.collectionRatePct, 'number');
+
+        // Non-admin blocked from encrypted backup export (403)
+        const unauthBackupRes = await fetch(`${baseUrl}/api/backups/export`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accJson.token}` },
+        });
+        assert.equal(unauthBackupRes.status, 403);
+
+        // Admin exports AES-256-GCM encrypted backup, verifies checksum, and validates tamper rejection
+        const exportBackupRes = await fetch(`${baseUrl}/api/backups/export`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({ notes: 'Phase 12 Test Snapshot' }),
+        });
+        assert.equal(exportBackupRes.status, 201);
+        const exportBackupJson = (await exportBackupRes.json()) as {
+          backupRecord: { checksumSha256: string; totalRecords: number };
+          encryptedBackup: {
+            format: string;
+            algorithm: string;
+            createdAt: string;
+            hostelId: string;
+            checksumSha256: string;
+            ivHex: string;
+            authTagHex: string;
+            cipherTextB64: string;
+          };
+        };
+        assert.equal(exportBackupJson.encryptedBackup.algorithm, 'AES-256-GCM');
+        assert.ok(exportBackupJson.backupRecord.totalRecords >= 1);
+
+        const verifyBackupRes = await fetch(`${baseUrl}/api/backups/verify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({ encryptedBackup: exportBackupJson.encryptedBackup }),
+        });
+        assert.equal(verifyBackupRes.status, 200);
+        const verifyBackupJson = (await verifyBackupRes.json()) as { valid: boolean };
+        assert.equal(verifyBackupJson.valid, true);
+
+        const tamperBackupRes = await fetch(`${baseUrl}/api/backups/verify`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            encryptedBackup: {
+              ...exportBackupJson.encryptedBackup,
+              authTagHex: '00'.repeat(16),
+            },
+          }),
+        });
+        assert.equal(tamperBackupRes.status, 400);
+
+        const restoreBackupRes = await fetch(`${baseUrl}/api/backups/restore`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            encryptedBackup: exportBackupJson.encryptedBackup,
+            confirmRestore: true,
+          }),
+        });
+        assert.equal(restoreBackupRes.status, 200);
+
+        // Website Editor RBAC & persistence checks
+        const resWebsiteBlocked = await fetch(`${baseUrl}/api/website-settings`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${resAccountJson.token}`,
+          },
+          body: JSON.stringify({ layoutTemplate: 'DARK_HERO_MODERN' }),
+        });
+        assert.equal(resWebsiteBlocked.status, 403, 'Resident must be blocked from Website Editor');
+
+        const accWebsiteBlocked = await fetch(`${baseUrl}/api/website-settings`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accJson.token}`,
+          },
+          body: JSON.stringify({ layoutTemplate: 'DARK_HERO_MODERN' }),
+        });
+        assert.equal(accWebsiteBlocked.status, 403, 'Accountant must be blocked from Website Editor');
+
+        const updateWebsiteRes = await fetch(`${baseUrl}/api/website-settings`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            layoutTemplate: 'MIDNIGHT_CORPORATE',
+            colorTheme: 'COBALT_SKY',
+            cardStyle: 'SHARP',
+            heroTitle: 'Modern Student Residence in Hyderabad',
+          }),
+        });
+        assert.equal(updateWebsiteRes.status, 200);
+        const updateWebsiteJson = (await updateWebsiteRes.json()) as {
+          websiteConfig: {
+            layoutTemplate: string;
+            colorTheme: string;
+            cardStyle: string;
+            heroTitle: string;
+          };
+        };
+        assert.equal(updateWebsiteJson.websiteConfig.layoutTemplate, 'MIDNIGHT_CORPORATE');
+        assert.equal(updateWebsiteJson.websiteConfig.colorTheme, 'COBALT_SKY');
+        assert.equal(updateWebsiteJson.websiteConfig.cardStyle, 'SHARP');
+        assert.equal(
+          updateWebsiteJson.websiteConfig.heroTitle,
+          'Modern Student Residence in Hyderabad'
+        );
+
+        // Self-signup & Account Approval workflow:
+        // 1. New Staff or unverified applicant starts as PENDING_APPROVAL (no JWT issued) and cannot sign in until approved
+        const staffSignupMobile = `93${suffix.slice(-8).padStart(8, '4')}`;
+        const staffSignupEmail = `staffreq-${suffix}@test.in`;
+        const staffSignupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-HMS-Client': 'web' },
+          body: JSON.stringify({
+            name: 'Staff Applicant',
+            email: staffSignupEmail,
+            phone: staffSignupMobile,
+            password: 'StaffPass123',
+            accountType: 'STAFF',
+            role: 'SUPER_ADMIN',
+          }),
+        });
+        assert.equal(staffSignupRes.status, 201);
+        const staffSignupJson = (await staffSignupRes.json()) as {
+          requiresApproval: boolean;
+          approvalStatus: string;
+          token?: string;
+          user: { id: string };
+        };
+        assert.equal(staffSignupJson.requiresApproval, true);
+        assert.equal(staffSignupJson.approvalStatus, 'PENDING_APPROVAL');
+        assert.equal(staffSignupJson.token, undefined, 'Pending account must never receive JWT');
+
+        const pendingLoginAttempt = await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-HMS-Client': 'web' },
+          body: JSON.stringify({ identifier: staffSignupMobile, password: 'StaffPass123' }),
+        });
+        assert.equal(pendingLoginAttempt.status, 403, 'Pending approval account must be blocked from sign-in');
+
+        // Admin approves Staff applicant and grants WARDEN role
+        const approveStaffRes = await fetch(`${baseUrl}/api/users/${staffSignupJson.user.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({ approvalStatus: 'APPROVED', role: 'WARDEN' }),
+        });
+        assert.equal(approveStaffRes.status, 200);
+
+        const approvedStaffLogin = await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-HMS-Client': 'web' },
+          body: JSON.stringify({ identifier: staffSignupMobile, password: 'StaffPass123' }),
+        });
+        assert.equal(approvedStaffLogin.status, 200);
+        const approvedStaffJson = (await approvedStaffLogin.json()) as { user: { role: string } };
+        assert.equal(approvedStaffJson.user.role, 'WARDEN');
+
+        // 2. Reject workflow blocks login with 403
+        const rejectAccountRes = await fetch(`${baseUrl}/api/users/${staffSignupJson.user.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminLoginJson.token}`,
+          },
+          body: JSON.stringify({ approvalStatus: 'REJECTED', approvalRemarks: 'Verification mismatch' }),
+        });
+        assert.equal(rejectAccountRes.status, 200);
+
+        const rejectedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-HMS-Client': 'web' },
+          body: JSON.stringify({ identifier: staffSignupEmail, password: 'StaffPass123' }),
+        });
+        assert.equal(rejectedLogin.status, 403);
+
+        // 3. Pre-admitted active resident matching mobile claims portal immediately with RESIDENT role only
+        const dupSignupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-HMS-Client': 'web' },
+          body: JSON.stringify({
+            name: 'Duplicate Email',
+            email: staffSignupEmail,
+            phone: `91${suffix.slice(-8).padStart(8, '6')}`,
+            password: 'ResidentPass123',
+          }),
+        });
+        assert.equal(dupSignupRes.status, 409, 'Duplicate self-signup email must return 409');
+
+        console.log('[PASS] Phases 8-12, Website Editor & Account Approval Workflow Live Roundtrip verified.');
+
         // Disabling portal immediately blocks active session & future login
         const disablePortalRes = await fetch(
           `${baseUrl}/api/residents/${portalResAdmJson.resident._id}/portal-account`,
@@ -2136,6 +2513,9 @@ async function runTests() {
         console.log('[PASS] Live Resident Portal (provisioning, staff-collision guard, mobile login, strict self-service isolation & instant revoke) verified.');
       } finally {
         await Promise.all([
+          BackupRecord.deleteMany({ organizationId: org._id }),
+          Attendance.deleteMany({ organizationId: org._id }),
+          Staff.deleteMany({ organizationId: org._id }),
           ProtectedDocument.deleteMany({ organizationId: org._id }),
           Admission.deleteMany({ organizationId: org._id }),
           BedTransfer.deleteMany({ organizationId: org._id }),

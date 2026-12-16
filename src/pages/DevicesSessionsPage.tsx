@@ -74,32 +74,35 @@ export const DevicesSessionsPage: React.FC = () => {
   });
 
   const renderDeviceIcon = (type: DeviceItem['deviceType']) => {
-    if (type === 'WINDOWS_DESKTOP') return <Laptop className="h-4 w-4 text-[#0B1F3A]" />;
-    if (type === 'ANDROID_PWA') return <Smartphone className="h-4 w-4 text-[#059669]" />;
-    return <Globe className="h-4 w-4 text-slate-600" />;
+    if (type === 'WINDOWS_DESKTOP') return <Laptop className="h-4 w-4 text-[#082B59]" />;
+    if (type === 'ANDROID_PWA') return <Smartphone className="h-4 w-4 text-[#16A36A]" />;
+    return <Globe className="h-4 w-4 text-[#5E6C84]" />;
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-base font-semibold text-[#0B1F3A]">
-            Trusted Devices &amp; Active Sessions
-          </h2>
-          <p className="text-xs text-slate-500">
-            Remotely untrust any Windows desktop, Android PWA, or browser session to immediately block future requests.
-          </p>
-        </div>
-        <Button
-          variant="destructive"
-          size="sm"
-          disabled={authMode === 'OFFLINE_TRUSTED'}
-          onClick={() => void logoutAllDevices()}
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          Sign Out All My Devices
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <Card>
+        <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-[#082B59]">
+              Trusted Devices &amp; Active Sessions
+            </h2>
+            <p className="text-xs text-[#5E6C84]">
+              Remotely untrust any Windows desktop, Android PWA, or browser session to immediately block future requests.
+            </p>
+          </div>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={authMode === 'OFFLINE_TRUSTED'}
+            onClick={() => void logoutAllDevices()}
+            className="whitespace-nowrap shrink-0"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign Out All My Devices
+          </Button>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -142,10 +145,10 @@ export const DevicesSessionsPage: React.FC = () => {
                         <div className="flex items-center gap-2.5">
                           {renderDeviceIcon(d.deviceType)}
                           <div>
-                            <div className="font-medium text-[#0B1F3A]">
+                            <div className="font-medium text-[#082B59]">
                               {d.deviceName}{' '}
                               {isCurrent && (
-                                <span className="ml-1 font-mono text-[11px] text-[#059669]">
+                                <span className="ml-1 font-mono text-[11px] text-[#16A36A]">
                                   (This Device)
                                 </span>
                               )}
@@ -166,7 +169,7 @@ export const DevicesSessionsPage: React.FC = () => {
                       </TableCell>
                       <TableCell
                         className={
-                          d.isTrusted ? 'font-medium text-[#059669]' : 'font-medium text-red-600'
+                          d.isTrusted ? 'font-medium text-[#16A36A]' : 'font-medium text-red-600'
                         }
                       >
                         {d.isTrusted ? 'TRUSTED' : 'REVOKED'}
@@ -239,7 +242,7 @@ export const DevicesSessionsPage: React.FC = () => {
                     </TableCell>
                     <TableCell
                       className={
-                        s.isActive ? 'font-medium text-[#059669]' : 'font-medium text-slate-500'
+                        s.isActive ? 'font-medium text-[#16A36A]' : 'font-medium text-slate-500'
                       }
                     >
                       {s.isActive ? 'ACTIVE' : 'REVOKED / EXPIRED'}

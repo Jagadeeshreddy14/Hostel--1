@@ -14,7 +14,11 @@ export const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn('border-b border-slate-200 bg-slate-50', className)} {...props} />
+  <thead
+    ref={ref}
+    className={cn('border-b border-[#E5EAF2] bg-[#F5F7FB]', className)}
+    {...props}
+  />
 ));
 TableHeader.displayName = 'TableHeader';
 
@@ -22,7 +26,7 @@ export const TableBody = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <tbody ref={ref} className={cn('divide-y divide-slate-200', className)} {...props} />
+  <tbody ref={ref} className={cn('divide-y divide-[#E5EAF2]', className)} {...props} />
 ));
 TableBody.displayName = 'TableBody';
 
@@ -32,7 +36,7 @@ export const TableRow = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <tr
     ref={ref}
-    className={cn('transition-colors hover:bg-slate-50/80', className)}
+    className={cn('transition-colors hover:bg-[#F5F7FB]/80', className)}
     {...props}
   />
 ));
@@ -45,7 +49,7 @@ export const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      'h-10 px-4 text-left align-middle text-xs font-semibold text-slate-600 whitespace-nowrap',
+      'h-11 px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-[#5E6C84] whitespace-nowrap',
       className
     )}
     {...props}
@@ -59,7 +63,7 @@ export const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn('px-4 py-3 align-middle text-xs text-slate-700', className)}
+    className={cn('px-4 py-3.5 align-middle text-[13px] text-[#172B4D]', className)}
     {...props}
   />
 ));
@@ -68,4 +72,4 @@ TableCell.displayName = 'TableCell';
 export const Skeleton: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   className,
   ...props
-}) => <div className={cn('animate-pulse rounded-md bg-slate-200/80', className)} {...props} />;
+}) => <div className={cn('animate-pulse rounded-xl bg-[#E5EAF2]/80', className)} {...props} />;

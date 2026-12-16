@@ -1309,36 +1309,124 @@ router.get('/accounting/ledger', requirePermissions('reports:view'), async (req:
 router.get('/reports', requirePermissions('reports:view'), async (req: AuthenticatedRequest, res) => {
   try {
     const hostelObjectId = new mongoose.Types.ObjectId(req.scopedHostelId!);
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setDate(1);
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+    sixMonthsAgo.setHours(0, 0, 0, 0);
 
-    const [incomeTotal, pendingTotal, expenseTotal, roomsCount, bedsStats, activeResidents, invoicesAgg] =
-      await Promise.all([
-        Payment.aggregate([
-          { $match: { hostelId: hostelObjectId, verificationStatus: 'VERIFIED_APPROVED' } },
-          { $group: { _id: null, total: { $sum: '$amount' } } },
-        ]),
-        Payment.aggregate([
-          { $match: { hostelId: hostelObjectId, verificationStatus: 'PENDING_APPROVAL' } },
-          { $group: { _id: null, total: { $sum: '$amount' } } },
-        ]),
-        Expense.aggregate([
-          { $match: { hostelId: hostelObjectId } },
-          { $group: { _id: '$category', total: { $sum: '$amount' } } },
-          { $sort: { total: -1 } },
-        ]),
-        Room.countDocuments({ hostelId: hostelObjectId }),
-        Bed.aggregate([
-          { $match: { hostelId: hostelObjectId } },
-          { $group: { _id: '$status', count: { $sum: 1 } } },
-        ]),
-        Resident.countDocuments({ hostelId: hostelObjectId, status: 'ACTIVE' }),
-        RentInvoice.aggregate([
-          { $match: { hostelId: hostelObjectId, status: { $in: ['UNPAID', 'PARTIAL', 'OVERDUE'] } } },
-          { $group: { _id: null, total: { $sum: '$balanceDue' } } },
-        ]),
-      ]);
+    const [
+      incomeTotal,
+      pendingTotal,
+      expenseTotal,
+      roomsCount,
+      bedsStats,
+      activeResidents,
+      invoicesAgg,
+      allInvoiceEfficiencyAgg,
+      monthlyPaymentsAgg,
+      monthlyExpensesAgg,
+      overdueInvoicesRaw,
+    ] = await Promise.all([
+      Payment.aggregate([
+        { $match: { hostelId: hostelObjectId, verificationStatus: 'VERIFIED_APPROVED' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      Payment.aggregate([
+        { $match: { hostelId: hostelObjectId, verificationStatus: 'PENDING_APPROVAL' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      Expense.aggregate([
+        { $match: { hostelId: hostelObjectId } },
+        { $group: { _id: '$category', total: { $sum: '$amount' } } },
+        { $sort: { total: -1 } },
+      ]),
+      Room.countDocuments({ hostelId: hostelObjectId }),
+      Bed.aggregate([
+        { $match: { hostelId: hostelObjectId } },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
+      Resident.countDocuments({ hostelId: hostelObjectId, status: 'ACTIVE' }),
+      RentInvoice.aggregate([
+        { $match: { hostelId: hostelObjectId, status: { $in: ['UNPAID', 'PARTIAL', 'OVERDUE'] } } },
+        { $group: { _id: null, total: { $sum: '$balanceDue' } } },
+      ]),
+      RentInvoice.aggregate([
+        { $match: { hostelId: hostelObjectId } },
+        {
+          $group: {
+            _id: null,
+            totalBilled: { $sum: { $add: ['$rentAmount', { $ifNull: ['$lateFee', 0] }] } },
+            totalCollected: { $sum: '$paidAmount' },
+          },
+        },
+      ]),
+      Payment.aggregate([
+        {
+          $match: {
+            hostelId: hostelObjectId,
+            verificationStatus: 'VERIFIED_APPROVED',
+            paymentDate: { $gte: sixMonthsAgo },
+          },
+        },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m', date: '$paymentDate' } },
+            total: { $sum: '$amount' },
+          },
+        },
+      ]),
+      Expense.aggregate([
+        { $match: { hostelId: hostelObjectId, expenseDate: { $gte: sixMonthsAgo } } },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m', date: '$expenseDate' } },
+            total: { $sum: '$amount' },
+          },
+        },
+      ]),
+      RentInvoice.find({
+        hostelId: hostelObjectId,
+        status: { $in: ['OVERDUE', 'PARTIAL', 'UNPAID'] },
+        balanceDue: { $gt: 0 },
+      })
+        .sort({ status: 1, dueDate: 1 })
+        .limit(25)
+        .populate('residentId', 'fullName residentCode mobile')
+        .lean(),
+    ]);
 
     const totalVerifiedIncome = incomeTotal[0]?.total ?? 0;
     const totalExpenses = expenseTotal.reduce((sum, item) => sum + item.total, 0);
+
+    const payByMonth = new Map(monthlyPaymentsAgg.map((r) => [String(r._id), Number(r.total || 0)]));
+    const expByMonth = new Map(monthlyExpensesAgg.map((r) => [String(r._id), Number(r.total || 0)]));
+    const monthlyTrend: Array<{
+      month: string;
+      label: string;
+      income: number;
+      expenses: number;
+      net: number;
+    }> = [];
+    const cursor = new Date(sixMonthsAgo);
+    for (let i = 0; i < 6; i += 1) {
+      const y = cursor.getFullYear();
+      const m = String(cursor.getMonth() + 1).padStart(2, '0');
+      const monthKey = `${y}-${m}`;
+      const income = payByMonth.get(monthKey) ?? 0;
+      const expenses = expByMonth.get(monthKey) ?? 0;
+      monthlyTrend.push({
+        month: monthKey,
+        label: cursor.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }),
+        income,
+        expenses,
+        net: income - expenses,
+      });
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
+
+    const billedAll = Number(allInvoiceEfficiencyAgg[0]?.totalBilled ?? 0);
+    const collectedAll = Number(allInvoiceEfficiencyAgg[0]?.totalCollected ?? 0);
+    const collectionRatePct = billedAll > 0 ? Math.round((collectedAll / billedAll) * 100) : 100;
 
     res.json({
       financialSummary: {
@@ -1354,6 +1442,28 @@ router.get('/reports', requirePermissions('reports:view'), async (req: Authentic
         activeResidents,
         bedsByStatus: bedsStats.map((b) => ({ status: b._id, count: b.count })),
       },
+      monthlyTrend,
+      collectionEfficiency: {
+        totalBilled: billedAll,
+        totalCollected: collectedAll,
+        collectionRatePct,
+      },
+      overdueInvoices: overdueInvoicesRaw.map((inv) => {
+        const resDoc = inv.residentId as { fullName?: string; residentCode?: string; mobile?: string } | null;
+        return {
+          _id: String(inv._id),
+          invoiceNumber: inv.invoiceNumber,
+          billingMonth: inv.billingMonth,
+          totalAmount: Number(inv.totalAmount || inv.rentAmount || 0),
+          paidAmount: Number(inv.paidAmount || 0),
+          balanceDue: Number(inv.balanceDue || 0),
+          dueDate: inv.dueDate,
+          status: inv.status,
+          residentName: resDoc?.fullName || 'Resident',
+          residentCode: resDoc?.residentCode || '—',
+          residentMobile: resDoc?.mobile || '—',
+        };
+      }),
     });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to generate report.' });

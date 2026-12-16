@@ -221,37 +221,39 @@ export const BuildingManagementPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search building name or code..."
-              className="pl-9"
-            />
+      <Card>
+        <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E6C84]" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search building name or code..."
+                className="pl-9"
+              />
+            </div>
+            <SelectField
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-44"
+              aria-label="Filter building status"
+            >
+              <option value="">All Statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="MAINTENANCE">Maintenance</option>
+              <option value="ARCHIVED">Archived</option>
+            </SelectField>
           </div>
-          <SelectField
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-44"
-            aria-label="Filter building status"
-          >
-            <option value="">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="MAINTENANCE">Maintenance</option>
-            <option value="ARCHIVED">Archived</option>
-          </SelectField>
-        </div>
 
-        {canConfigure && (
-          <Button variant="emerald" onClick={openAdd}>
-            <Plus className="h-4 w-4" />
-            Add Building
-          </Button>
-        )}
-      </div>
+          {canConfigure && (
+            <Button variant="emerald" onClick={openAdd}>
+              <Plus className="h-4 w-4" />
+              Add Building
+            </Button>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="p-0">
@@ -275,7 +277,7 @@ export const BuildingManagementPage: React.FC = () => {
                 </TableRow>
               ) : (buildingsQuery.data?.items.length ?? 0) === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-slate-500">
+                  <TableCell colSpan={6} className="py-10 text-center text-[#5E6C84]">
                     No buildings configured yet. Add your hostel blocks (e.g. Main Block, Annexe).
                   </TableCell>
                 </TableRow>
@@ -284,22 +286,22 @@ export const BuildingManagementPage: React.FC = () => {
                   <TableRow key={b._id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E5EAF2] bg-[#F5F7FB]">
                           {b.photographs?.[0] ? (
                             <img src={b.photographs[0]} alt={b.name} className="h-full w-full object-cover" />
                           ) : (
-                            <Building className="h-4 w-4 text-slate-400" />
+                            <Building className="h-4 w-4 text-[#1769D2]" />
                           )}
                         </div>
                         <div>
-                          <div className="font-medium text-[#0B1F3A]">{b.name}</div>
+                          <div className="font-semibold text-[#082B59]">{b.name}</div>
                           {b.description && (
-                            <div className="text-xs text-slate-500 truncate max-w-xs">{b.description}</div>
+                            <div className="text-xs text-[#5E6C84] truncate max-w-xs">{b.description}</div>
                           )}
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono font-medium">{b.code}</TableCell>
+                    <TableCell className="font-mono font-semibold text-[#082B59]">{b.code}</TableCell>
                     <TableCell className="tabular-nums">
                       {b.configuredFloorsCount} / {b.totalFloors} floors
                     </TableCell>
@@ -309,10 +311,10 @@ export const BuildingManagementPage: React.FC = () => {
                     <TableCell
                       className={
                         b.status === 'ACTIVE'
-                          ? 'font-medium text-[#059669]'
+                          ? 'font-semibold text-[#16A36A]'
                           : b.status === 'MAINTENANCE'
-                          ? 'font-medium text-amber-700'
-                          : 'text-slate-500'
+                          ? 'font-semibold text-amber-700'
+                          : 'text-[#5E6C84]'
                       }
                     >
                       {b.status}

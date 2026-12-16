@@ -46,6 +46,8 @@ const UpdateUserSchema = z.object({
   hostelIds: z.array(z.string()).optional(),
   primaryHostelId: z.string().optional(),
   isActive: z.boolean().optional(),
+  approvalStatus: z.enum(['APPROVED', 'PENDING_APPROVAL', 'REJECTED']).optional(),
+  approvalRemarks: z.string().trim().max(300).optional(),
   unlockAccount: z.boolean().optional(),
 });
 
@@ -74,6 +76,9 @@ function serializeUser(u: Record<string, unknown>) {
     primaryHostelId: String(u.primaryHostelId),
     hostelIds: Array.isArray(u.hostelIds) ? u.hostelIds.map(String) : [String(u.primaryHostelId)],
     isActive: Boolean(u.isActive),
+    approvalStatus: String(u.approvalStatus || 'APPROVED'),
+    approvalRemarks: String(u.approvalRemarks || ''),
+    requestedAccountType: String(u.requestedAccountType || ''),
     emailVerified: Boolean(u.emailVerified),
     phoneVerified: Boolean(u.phoneVerified),
     failedLoginAttempts: Number(u.failedLoginAttempts ?? 0),
@@ -202,6 +207,8 @@ router.get(
       if (roleFilter) filter.role = roleFilter;
       if (statusFilter === 'ACTIVE') filter.isActive = true;
       if (statusFilter === 'DISABLED') filter.isActive = false;
+      if (statusFilter === 'PENDING_APPROVAL') filter.approvalStatus = 'PENDING_APPROVAL';
+      if (statusFilter === 'REJECTED') filter.approvalStatus = 'REJECTED';
 
       if (search) {
         filter.$or = [
@@ -449,9 +456,20 @@ router.patch(
         existing.isActive = body.isActive;
       }
 
+      if (body.approvalStatus !== undefined) {
+        existing.approvalStatus = body.approvalStatus;
+        if (body.approvalStatus === 'APPROVED') {
+          existing.isActive = true;
+        }
+      }
+
+      if (body.approvalRemarks !== undefined) {
+        existing.approvalRemarks = body.approvalRemarks;
+      }
+
       await existing.save();
 
-      if (existing.isActive === false) {
+      if (existing.isActive === false || existing.approvalStatus === 'REJECTED') {
         await Session.updateMany(
           { userId: existing._id, revokedAt: null },
           { $set: { revokedAt: new Date() } }

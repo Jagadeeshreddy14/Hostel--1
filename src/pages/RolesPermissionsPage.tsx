@@ -75,13 +75,13 @@ export const RolesPermissionsPage: React.FC = () => {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <Card className="lg:col-span-4">
         <CardHeader>
-          <div className="flex items-center gap-2 text-[#0B1F3A]">
-            <Shield className="h-4 w-4 text-[#059669]" />
+          <div className="flex items-center gap-2 text-[#082B59]">
+            <Shield className="h-4 w-4 text-[#16A36A]" />
             <CardTitle>System Roles (8)</CardTitle>
           </div>
           <CardDescription>Select a role to inspect or update its permission matrix.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-1.5">
+        <CardContent className="space-y-2">
           {rolesQuery.isLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : (
@@ -90,17 +90,19 @@ export const RolesPermissionsPage: React.FC = () => {
                 key={r.role}
                 type="button"
                 onClick={() => setSelectedRole(r.role)}
-                className={`flex w-full items-center justify-between rounded-md border px-3 py-2.5 text-left transition-colors ${
+                className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                   selectedRole === r.role
-                    ? 'border-[#059669] bg-emerald-50/60 text-[#0B1F3A]'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'border-[#082B59] bg-[#082B59] text-white'
+                    : 'border-[#E5EAF2] bg-white text-[#172B4D] hover:bg-[#F5F7FB]'
                 }`}
               >
                 <div>
                   <div className="text-sm font-semibold">{r.label}</div>
-                  <div className="font-mono text-[11px] text-slate-500">{r.role}</div>
+                  <div className={`font-mono text-[11px] ${selectedRole === r.role ? 'text-white/75' : 'text-[#5E6C84]'}`}>
+                    {r.role}
+                  </div>
                 </div>
-                <span className="tabular-nums text-xs font-medium text-[#059669]">
+                <span className={`tabular-nums text-xs font-semibold ${selectedRole === r.role ? 'text-[#6EE7B7]' : 'text-[#16A36A]'}`}>
                   {r.permissions.length} perms
                 </span>
               </button>
@@ -110,7 +112,7 @@ export const RolesPermissionsPage: React.FC = () => {
       </Card>
 
       <Card className="lg:col-span-8">
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
+        <CardHeader className="flex flex-row items-start justify-between gap-4 border-b border-[#E5EAF2]">
           <div>
             <CardTitle>{activeRole?.label || 'Role Matrix'}</CardTitle>
             <CardDescription>{activeRole?.description}</CardDescription>
@@ -121,18 +123,19 @@ export const RolesPermissionsPage: React.FC = () => {
               size="sm"
               disabled={saveMutation.isPending || draftPerms.length === 0}
               onClick={() => saveMutation.mutate()}
+              className="whitespace-nowrap shrink-0"
             >
               {saveMutation.isPending ? 'Saving...' : 'Save Role Template'}
             </Button>
           )}
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-5 pt-5">
           {permsQuery.isLoading ? (
             <Skeleton className="h-56 w-full" />
           ) : (
             groups.map((group) => (
               <div key={group} className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <h3 className="text-xs font-semibold tracking-wide text-[#5E6C84]">
                   {group}
                 </h3>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -146,17 +149,17 @@ export const RolesPermissionsPage: React.FC = () => {
                           type="button"
                           disabled={!isEditable}
                           onClick={() => togglePerm(p.key)}
-                          className={`flex items-center justify-between rounded-md border px-3 py-2 text-left text-xs ${
+                          className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors ${
                             enabled
-                              ? 'border-emerald-300 bg-emerald-50/40 text-[#0B1F3A]'
-                              : 'border-slate-200 bg-white text-slate-500'
-                          } ${isEditable ? 'hover:border-[#059669]' : 'cursor-default'}`}
+                              ? 'border-[#16A36A]/40 bg-[#ECFDF5] text-[#082B59]'
+                              : 'border-[#E5EAF2] bg-white text-[#5E6C84]'
+                          } ${isEditable ? 'cursor-pointer hover:border-[#1769D2]' : 'cursor-default'}`}
                         >
                           <div>
-                            <div className="font-medium">{p.label}</div>
-                            <div className="font-mono text-[10px] text-slate-400">{p.key}</div>
+                            <div className="font-semibold">{p.label}</div>
+                            <div className="font-mono text-[10px] text-[#5E6C84]">{p.key}</div>
                           </div>
-                          {enabled && <Check className="h-4 w-4 shrink-0 text-[#059669]" />}
+                          {enabled && <Check className="h-4 w-4 shrink-0 text-[#16A36A]" />}
                         </button>
                       );
                     })}

@@ -125,44 +125,46 @@ export const FloorManagementPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <SelectField
-            value={buildingFilter}
-            onChange={(e) => setBuildingFilter(e.target.value)}
-            className="w-56"
-            aria-label="Filter by building"
-          >
-            <option value="">All Buildings</option>
-            {(buildingsQuery.data?.items ?? []).map((b) => (
-              <option key={b._id} value={b._id}>
-                {b.name} ({b.code})
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-40"
-            aria-label="Filter floor status"
-          >
-            <option value="">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="MAINTENANCE">Maintenance</option>
-            <option value="ARCHIVED">Archived</option>
-          </SelectField>
-        </div>
+      <Card>
+        <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <SelectField
+              value={buildingFilter}
+              onChange={(e) => setBuildingFilter(e.target.value)}
+              className="w-56"
+              aria-label="Filter by building"
+            >
+              <option value="">All Buildings</option>
+              {(buildingsQuery.data?.items ?? []).map((b) => (
+                <option key={b._id} value={b._id}>
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-40"
+              aria-label="Filter floor status"
+            >
+              <option value="">All Statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="MAINTENANCE">Maintenance</option>
+              <option value="ARCHIVED">Archived</option>
+            </SelectField>
+          </div>
 
-        {canConfigure && (
-          <Button variant="emerald" onClick={openAdd} disabled={activeBuildings.length === 0}>
-            <Plus className="h-4 w-4" />
-            Add Floor
-          </Button>
-        )}
-      </div>
+          {canConfigure && (
+            <Button variant="emerald" onClick={openAdd} disabled={activeBuildings.length === 0}>
+              <Plus className="h-4 w-4" />
+              Add Floor
+            </Button>
+          )}
+        </CardContent>
+      </Card>
 
       {activeBuildings.length === 0 && !buildingsQuery.isLoading && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
           Create a Building first under Building Management before configuring floors.
         </div>
       )}
@@ -190,16 +192,16 @@ export const FloorManagementPage: React.FC = () => {
                 </TableRow>
               ) : (floorsQuery.data?.items.length ?? 0) === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-10 text-center text-slate-500">
+                  <TableCell colSpan={7} className="py-10 text-center text-[#5E6C84]">
                     No floors configured yet. Supports Basement (-1, -2), Ground (0), and numbered floors.
                   </TableCell>
                 </TableRow>
               ) : (
                 floorsQuery.data?.items.map((f) => (
                   <TableRow key={f._id}>
-                    <TableCell className="font-medium text-[#0B1F3A]">
+                    <TableCell className="font-semibold text-[#082B59]">
                       {f.buildingId?.name || 'Building'}{' '}
-                      <span className="font-mono text-xs text-slate-500">
+                      <span className="font-mono text-xs text-[#5E6C84]">
                         ({f.buildingId?.code})
                       </span>
                     </TableCell>
@@ -207,11 +209,11 @@ export const FloorManagementPage: React.FC = () => {
                       {f.floorNumber < 0 ? `B${Math.abs(f.floorNumber)}` : f.floorNumber === 0 ? 'G (0)' : f.floorNumber}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-2 font-medium">
-                        <Layers className="h-3.5 w-3.5 text-[#059669]" />
+                      <div className="flex items-center gap-2 font-semibold text-[#082B59]">
+                        <Layers className="h-3.5 w-3.5 text-[#1769D2]" />
                         <span>{f.floorName}</span>
                       </div>
-                      {f.description && <div className="text-xs text-slate-500">{f.description}</div>}
+                      {f.description && <div className="text-xs text-[#5E6C84]">{f.description}</div>}
                     </TableCell>
                     <TableCell className="tabular-nums">{f.roomCount} rooms</TableCell>
                     <TableCell className="tabular-nums text-xs">
@@ -221,10 +223,10 @@ export const FloorManagementPage: React.FC = () => {
                     <TableCell
                       className={
                         f.status === 'ACTIVE'
-                          ? 'font-medium text-[#059669]'
+                          ? 'font-semibold text-[#16A36A]'
                           : f.status === 'MAINTENANCE'
-                          ? 'font-medium text-amber-700'
-                          : 'text-slate-500'
+                          ? 'font-semibold text-amber-700'
+                          : 'text-[#5E6C84]'
                       }
                     >
                       {f.status}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, ShieldOff, Unlock } from 'lucide-react';
+import { Check, Plus, Search, ShieldOff, Unlock, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { apiGet, apiSend } from '../lib/apiClient';
@@ -36,6 +36,9 @@ interface UserRecord {
   primaryHostelId: string;
   hostelIds: string[];
   isActive: boolean;
+  approvalStatus?: 'APPROVED' | 'PENDING_APPROVAL' | 'REJECTED';
+  approvalRemarks?: string;
+  requestedAccountType?: 'RESIDENT' | 'STAFF' | '';
   failedLoginAttempts: number;
   lockedUntil: string | null;
   lastLoginAt: string | null;
@@ -210,6 +213,34 @@ export const UsersManagementPage: React.FC = () => {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Deactivation failed.'),
   });
 
+  const approvalMutation = useMutation({
+    mutationFn: ({
+      id,
+      approvalStatus,
+      approvalRemarks,
+      role,
+    }: {
+      id: string;
+      approvalStatus: 'APPROVED' | 'REJECTED';
+      approvalRemarks?: string;
+      role?: string;
+    }) =>
+      apiSend(`/api/users/${id}`, 'PATCH', {
+        approvalStatus,
+        ...(approvalRemarks !== undefined ? { approvalRemarks } : {}),
+        ...(role ? { role } : {}),
+      }),
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.approvalStatus === 'APPROVED'
+          ? 'Account approved and activated.'
+          : 'Registration request declined.'
+      );
+      void queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Approval update failed.'),
+  });
+
   const renderPermissionEditor = () => (
     <div className="space-y-3 border-t border-slate-200 pt-3">
       <div className="flex items-center justify-between">
@@ -245,51 +276,94 @@ export const UsersManagementPage: React.FC = () => {
     </div>
   );
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, email, mobile..."
-              className="pl-9"
-            />
-          </div>
-          <SelectField
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="w-44"
-            aria-label="Filter by role"
-          >
-            <option value="">All 8 Roles</option>
-            {roleList.map((r) => (
-              <option key={r.role} value={r.role}>
-                {r.label}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-36"
-            aria-label="Filter by account status"
-          >
-            <option value="">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="DISABLED">Disabled</option>
-          </SelectField>
-        </div>
+  const allUsers = usersQuery.data?.items ?? [];
+  const pendingApprovalUsers = allUsers.filter((u) => u.approvalStatus === 'PENDING_APPROVAL');
 
-        {canManage && (
-          <Button variant="emerald" onClick={openCreateModal}>
-            <Plus className="h-4 w-4" />
-            Add User
-          </Button>
-        )}
-      </div>
+  return (
+    <div className="space-y-5">
+      {canManage && statusFilter !== 'PENDING_APPROVAL' && pendingApprovalUsers.length > 0 && (
+        <Card className="border-amber-200 bg-amber-50/60">
+          <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-[#082B59]">
+                {pendingApprovalUsers.length} account registration{pendingApprovalUsers.length === 1 ? '' : 's'} awaiting approval
+              </p>
+              <p className="text-xs text-[#5E6C84]">
+                Review newly registered resident and staff accounts before granting dashboard access.
+              </p>
+            </div>
+            <Button
+              variant="royal"
+              size="sm"
+              onClick={() => setStatusFilter('PENDING_APPROVAL')}
+              className="whitespace-nowrap shrink-0"
+            >
+              Review Pending Queue
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="inline-flex flex-wrap rounded-xl bg-[#F5F7FB] p-1">
+              {[
+                { key: '', label: 'All Accounts' },
+                { key: 'PENDING_APPROVAL', label: 'Pending Approval' },
+                { key: 'ACTIVE', label: 'Active' },
+                { key: 'REJECTED', label: 'Rejected' },
+                { key: 'DISABLED', label: 'Disabled' },
+              ].map((tab) => (
+                <button
+                  key={tab.key || 'all'}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    statusFilter === tab.key
+                      ? 'bg-[#082B59] text-white shadow-xs'
+                      : 'text-[#5E6C84] hover:text-[#082B59]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {canManage && (
+              <Button variant="emerald" onClick={openCreateModal} className="whitespace-nowrap shrink-0">
+                <Plus className="h-4 w-4" />
+                Add User
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[220px] max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E6C84]" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, email, mobile..."
+                className="pl-9"
+              />
+            </div>
+            <SelectField
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="w-48"
+              aria-label="Filter by role"
+            >
+              <option value="">All 8 Roles</option>
+              {roleList.map((r) => (
+                <option key={r.role} value={r.role}>
+                  {r.label}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="p-0">
@@ -314,7 +388,7 @@ export const UsersManagementPage: React.FC = () => {
                 </TableRow>
               ) : (usersQuery.data?.items.length ?? 0) === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-10 text-center text-slate-500">
+                  <TableCell colSpan={7} className="py-10 text-center text-[#5E6C84]">
                     No matching staff or resident user accounts found.
                   </TableCell>
                 </TableRow>
@@ -324,28 +398,76 @@ export const UsersManagementPage: React.FC = () => {
                     Boolean(u.lockedUntil) && new Date(u.lockedUntil!).getTime() > Date.now();
                   return (
                     <TableRow key={u.id}>
-                      <TableCell className="font-medium text-[#0B1F3A]">{u.name}</TableCell>
-                      <TableCell>
-                        <div className="text-xs text-slate-900">{u.email}</div>
-                        <div className="font-mono text-[11px] text-slate-500">{u.phone}</div>
+                      <TableCell className="font-semibold text-[#082B59]">
+                        <div>{u.name}</div>
+                        {u.requestedAccountType && u.approvalStatus === 'PENDING_APPROVAL' && (
+                          <div className="text-[11px] font-normal text-amber-700">
+                            Requested: {u.requestedAccountType}
+                          </div>
+                        )}
                       </TableCell>
-                      <TableCell className="font-medium text-slate-800">{u.roleLabel}</TableCell>
-                      <TableCell className="tabular-nums text-xs text-slate-600">
+                      <TableCell>
+                        <div className="text-xs text-[#172B4D]">{u.email}</div>
+                        <div className="font-mono text-[11px] text-[#5E6C84]">{u.phone}</div>
+                      </TableCell>
+                      <TableCell className="font-medium text-[#172B4D]">{u.roleLabel}</TableCell>
+                      <TableCell className="tabular-nums text-xs text-[#5E6C84]">
                         {u.permissions.length} granted
                       </TableCell>
                       <TableCell>
-                        {!u.isActive ? (
-                          <span className="font-medium text-red-600">DISABLED</span>
+                        {u.approvalStatus === 'PENDING_APPROVAL' ? (
+                          <span className="font-semibold text-amber-700">PENDING APPROVAL</span>
+                        ) : u.approvalStatus === 'REJECTED' ? (
+                          <span className="font-semibold text-rose-600">REJECTED</span>
+                        ) : !u.isActive ? (
+                          <span className="font-semibold text-rose-600">DISABLED</span>
                         ) : isLocked ? (
-                          <span className="font-medium text-amber-700">LOCKED</span>
+                          <span className="font-semibold text-amber-700">LOCKED</span>
                         ) : (
-                          <span className="font-medium text-[#059669]">ACTIVE</span>
+                          <span className="font-semibold text-[#16A36A]">ACTIVE</span>
                         )}
                       </TableCell>
-                      <TableCell className="tabular-nums text-xs text-slate-600">
+                      <TableCell className="tabular-nums text-xs text-[#5E6C84]">
                         {u.lastLoginAt ? formatDateShort(u.lastLoginAt) : 'Never'}
                       </TableCell>
                       <TableCell className="text-right space-x-2 whitespace-nowrap">
+                        {canManage && u.approvalStatus === 'PENDING_APPROVAL' && (
+                          <>
+                            <Button
+                              variant="emerald"
+                              size="sm"
+                              disabled={approvalMutation.isPending}
+                              onClick={() =>
+                                approvalMutation.mutate({
+                                  id: u.id,
+                                  approvalStatus: 'APPROVED',
+                                  role:
+                                    u.requestedAccountType === 'STAFF' && u.role === 'RESIDENT'
+                                      ? 'WARDEN'
+                                      : u.role,
+                                })
+                              }
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              Approve
+                            </Button>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={approvalMutation.isPending}
+                              onClick={() =>
+                                approvalMutation.mutate({
+                                  id: u.id,
+                                  approvalStatus: 'REJECTED',
+                                  approvalRemarks: 'Declined during hostel verification review.',
+                                })
+                              }
+                            >
+                              <X className="h-3.5 w-3.5" />
+                              Decline
+                            </Button>
+                          </>
+                        )}
                         {canManage && isLocked && (
                           <Button
                             variant="outline"

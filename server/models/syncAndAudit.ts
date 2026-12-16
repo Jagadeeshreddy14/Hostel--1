@@ -75,12 +75,42 @@ const SyncEventSchema = new Schema(
 SyncEventSchema.index({ hostelId: 1, idempotencyKey: 1 }, { unique: true });
 SyncEventSchema.index({ hostelId: 1, syncedAt: -1 });
 
+const BackupRecordSchema = new Schema(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    fileName: { type: String, required: true, trim: true, maxlength: 180 },
+    algorithm: { type: String, enum: ['AES-256-GCM'], default: 'AES-256-GCM' },
+    checksumSha256: { type: String, required: true, trim: true, index: true },
+    ivHex: { type: String, required: true, trim: true },
+    authTagHex: { type: String, required: true, trim: true },
+    byteSize: { type: Number, required: true, min: 0 },
+    totalRecords: { type: Number, required: true, min: 0 },
+    recordCounts: { type: Schema.Types.Mixed, default: {} },
+    status: {
+      type: String,
+      enum: ['COMPLETED', 'VERIFIED', 'RESTORED'],
+      default: 'COMPLETED',
+    },
+    notes: { type: String, default: '', maxlength: 300 },
+    lastVerifiedAt: { type: Date, default: null },
+    lastRestoredAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+BackupRecordSchema.index({ hostelId: 1, createdAt: -1 });
+
 export type SessionDoc = InferSchemaType<typeof SessionSchema>;
 export type DeviceDoc = InferSchemaType<typeof DeviceSchema>;
 export type AuditLogDoc = InferSchemaType<typeof AuditLogSchema>;
 export type SyncEventDoc = InferSchemaType<typeof SyncEventSchema>;
+export type BackupRecordDoc = InferSchemaType<typeof BackupRecordSchema>;
 
 export const Session = mongoose.models.Session || mongoose.model('Session', SessionSchema);
 export const Device = mongoose.models.Device || mongoose.model('Device', DeviceSchema);
 export const AuditLog = mongoose.models.AuditLog || mongoose.model('AuditLog', AuditLogSchema);
 export const SyncEvent = mongoose.models.SyncEvent || mongoose.model('SyncEvent', SyncEventSchema);
+export const BackupRecord =
+  mongoose.models.BackupRecord || mongoose.model('BackupRecord', BackupRecordSchema);
+

@@ -13,7 +13,23 @@ import {
   AreaChart,
   Area,
 } from 'recharts';
-import { BedDouble, CreditCard, UserPlus } from 'lucide-react';
+import {
+  Activity,
+  AlertCircle,
+  ArrowUpRight,
+  BedDouble,
+  Building2,
+  CheckCircle2,
+  CreditCard,
+  IndianRupee,
+  Palette,
+  ReceiptIndianRupee,
+  TrendingUp,
+  UserCheck,
+  UserMinus,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiGet } from '../lib/apiClient';
 import { formatDateShort, formatINR } from '../lib/utils';
@@ -55,7 +71,7 @@ export const AdminDashboardPage: React.FC = () => {
   if (summaryQuery.isError) {
     return (
       <Card className="p-6 border-red-200 bg-red-50/40">
-        <h2 className="text-base font-semibold text-red-800">
+        <h2 className="text-base font-bold text-red-800">
           Unable to load admin dashboard statistics
         </h2>
         <p className="mt-1 text-xs text-red-700">
@@ -74,25 +90,9 @@ export const AdminDashboardPage: React.FC = () => {
   }
 
   const stats = summaryQuery.data?.stats;
-  const kpiItems = [
-    { label: 'Total Residents', value: stats?.totalResidents ?? 0, format: 'num' },
-    { label: 'Active Residents', value: stats?.activeResidents ?? 0, format: 'num' },
-    { label: 'Total Rooms', value: stats?.totalRooms ?? 0, format: 'num' },
-    { label: 'Total Beds', value: stats?.totalBeds ?? 0, format: 'num' },
-    { label: 'Occupied Beds', value: stats?.occupiedBeds ?? 0, format: 'num' },
-    { label: 'Vacant Beds', value: stats?.vacantBeds ?? 0, format: 'num' },
-    { label: 'New Admissions (Month)', value: stats?.newAdmissionsThisMonth ?? 0, format: 'num' },
-    { label: 'Vacated (Month)', value: stats?.vacatedResidentsThisMonth ?? 0, format: 'num' },
-    { label: 'Monthly Rent Collection', value: stats?.monthlyRentCollection ?? 0, format: 'inr' },
-    { label: 'Pending Rent', value: stats?.pendingRent ?? 0, format: 'inr' },
-    { label: 'Monthly Expenses', value: stats?.monthlyExpenses ?? 0, format: 'inr' },
-    { label: 'Total Verified Income', value: stats?.totalIncome ?? 0, format: 'inr' },
-  ];
-
-  const occupancyPct =
-    (stats?.totalBeds ?? 0) > 0
-      ? Math.round(((stats?.occupiedBeds ?? 0) / (stats?.totalBeds ?? 1)) * 100)
-      : 0;
+  const totalBeds = stats?.totalBeds ?? 0;
+  const occupiedBeds = stats?.occupiedBeds ?? 0;
+  const occupancyPct = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
 
   const isEmptyDatabase =
     !summaryQuery.isLoading &&
@@ -100,39 +100,111 @@ export const AdminDashboardPage: React.FC = () => {
     stats.totalRooms === 0 &&
     stats.totalResidents === 0;
 
+  const primaryKpis = [
+    {
+      label: 'Total Residents',
+      value: stats?.totalResidents ?? 0,
+      sub: `${stats?.activeResidents ?? 0} currently active`,
+      format: 'num' as const,
+      icon: Users,
+      accentBg: 'bg-[#082B59]/8 text-[#082B59]',
+      to: '/residents',
+    },
+    {
+      label: 'Available Beds',
+      value: stats?.vacantBeds ?? 0,
+      sub: `Out of ${stats?.totalBeds ?? 0} total beds`,
+      format: 'num' as const,
+      icon: BedDouble,
+      accentBg: 'bg-[#16A36A]/10 text-[#16A36A]',
+      to: '/rooms-beds',
+    },
+    {
+      label: 'Occupied Beds',
+      value: stats?.occupiedBeds ?? 0,
+      sub: `${occupancyPct}% hostel occupancy`,
+      format: 'num' as const,
+      icon: UserCheck,
+      accentBg: 'bg-[#1769D2]/10 text-[#1769D2]',
+      to: '/rooms-beds',
+    },
+    {
+      label: 'Monthly Revenue',
+      value: stats?.monthlyRentCollection ?? 0,
+      sub: 'Verified this month',
+      format: 'inr' as const,
+      icon: IndianRupee,
+      accentBg: 'bg-[#16A36A]/10 text-[#16A36A]',
+      to: '/payments',
+    },
+    {
+      label: 'Pending Payments',
+      value: stats?.pendingRent ?? 0,
+      sub: `${stats?.pendingApprovalCount ?? 0} waiting verification`,
+      format: 'inr' as const,
+      icon: AlertCircle,
+      accentBg: 'bg-amber-50 text-amber-700',
+      to: '/payments',
+    },
+    {
+      label: 'New Joinings',
+      value: stats?.newAdmissionsThisMonth ?? 0,
+      sub: `${stats?.vacatedResidentsThisMonth ?? 0} vacated this month`,
+      format: 'num' as const,
+      icon: UserPlus,
+      accentBg: 'bg-[#1769D2]/10 text-[#1769D2]',
+      to: '/admissions',
+    },
+  ];
+
+  const secondaryStrip = [
+    { label: 'Total Rooms', value: String(stats?.totalRooms ?? 0) },
+    { label: 'Active Residents', value: String(stats?.activeResidents ?? 0) },
+    { label: 'Monthly Expenses', value: formatINR(stats?.monthlyExpenses ?? 0) },
+    { label: 'Total Verified Income', value: formatINR(stats?.totalIncome ?? 0) },
+  ];
+
   return (
     <div className="space-y-6">
-      <Card className="border-slate-200 bg-white">
-        <CardContent className="p-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-xs text-slate-500">
-                {user?.hostelName || 'Sri Srinivasa Boys Hostel'}
-                <span aria-hidden="true"> · </span>
-                {user?.roleLabel || user?.role || 'Hostel Operations'}
-                <span aria-hidden="true"> · </span>
-                <span className="tabular-nums font-medium text-[#0B1F3A]">
-                  Occupancy {occupancyPct}%
+      {/* Executive Header & Quick Actions */}
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#5E6C84]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#082B59]">
+                  <Building2 className="h-3.5 w-3.5 text-[#1769D2]" />
+                  {user?.hostelName || 'Sri Srinivasa Boys Hostel'}
                 </span>
-              </p>
-              <h2 className="mt-1 text-xl font-semibold text-[#0B1F3A]">
-                Hostel Operations &amp; Financial Overview
+                <span aria-hidden="true">·</span>
+                <span>{user?.hostelLocation || 'Dilsukhnagar, Hyderabad'}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-[#16A36A] tabular-nums">
+                  {occupancyPct}% Occupied
+                </span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#082B59]">
+                Operations &amp; Revenue Command Center
               </h2>
+              <p className="text-xs text-[#5E6C84]">
+                Real-time resident occupancy, monthly rent collections, verification queue, and campus activity.
+              </p>
             </div>
+
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {hasPermission('admissions:write') && (
                 <Button asChild variant="emerald" size="sm" className="whitespace-nowrap shrink-0">
                   <Link to="/admissions">
                     <UserPlus className="h-3.5 w-3.5" />
-                    New Admission
+                    New Joining
                   </Link>
                 </Button>
               )}
-              {hasPermission('payments:submit') && (
-                <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
-                  <Link to="/payments">
-                    <CreditCard className="h-3.5 w-3.5" />
-                    Record Payment
+              {hasPermission('residents:write') && (
+                <Button asChild variant="royal" size="sm" className="whitespace-nowrap shrink-0">
+                  <Link to="/residents">
+                    <Users className="h-3.5 w-3.5" />
+                    Add Resident
                   </Link>
                 </Button>
               )}
@@ -140,7 +212,31 @@ export const AdminDashboardPage: React.FC = () => {
                 <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
                   <Link to="/rooms-beds">
                     <BedDouble className="h-3.5 w-3.5" />
-                    Rooms &amp; Beds
+                    Allocate Bed
+                  </Link>
+                </Button>
+              )}
+              {hasPermission('payments:submit') && (
+                <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+                  <Link to="/payments">
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Payments
+                  </Link>
+                </Button>
+              )}
+              {hasPermission('expenses:write') && (
+                <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+                  <Link to="/expenses">
+                    <ReceiptIndianRupee className="h-3.5 w-3.5" />
+                    Record Expense
+                  </Link>
+                </Button>
+              )}
+              {hasPermission('hostel:configure') && (
+                <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+                  <Link to="/website-editor">
+                    <Palette className="h-3.5 w-3.5" />
+                    Edit Website
                   </Link>
                 </Button>
               )}
@@ -150,14 +246,14 @@ export const AdminDashboardPage: React.FC = () => {
       </Card>
 
       {isEmptyDatabase && (
-        <Card className="border-slate-200 bg-white p-5">
+        <Card className="border-[#1769D2]/30 bg-[#F5F7FB] p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-semibold text-[#0B1F3A]">
-                Hostel Database Ready — Start Adding Rooms &amp; Residents
-              </h2>
-              <p className="mt-1 text-xs text-slate-600">
-                Connected to MongoDB. Create your first rooms and beds, then admit residents to populate live analytics.
+              <h3 className="text-base font-bold text-[#082B59]">
+                Hostel Database Ready — Configure Your First Rooms &amp; Residents
+              </h3>
+              <p className="mt-1 text-xs text-[#5E6C84]">
+                Connected to live MongoDB storage. Add rooms and beds first, then onboard residents to track rent and occupancy.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -172,58 +268,74 @@ export const AdminDashboardPage: React.FC = () => {
         </Card>
       )}
 
-      {/* 12 Live KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {kpiItems.map((kpi) => (
-          <Card key={kpi.label}>
-            <CardContent className="p-4">
-              <div className="text-xs font-medium text-slate-500">{kpi.label}</div>
+      {/* Top 6 Primary KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {primaryKpis.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <Link key={kpi.label} to={kpi.to} className="group block">
+              <Card className="h-full transition-all duration-150 group-hover:border-[#1769D2]/50 group-hover:shadow-md">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#5E6C84]">{kpi.label}</span>
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${kpi.accentBg}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                  </div>
+                  {summaryQuery.isLoading ? (
+                    <Skeleton className="mt-3 h-7 w-24" />
+                  ) : (
+                    <div className="mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-[#082B59]">
+                      {kpi.format === 'inr' ? formatINR(kpi.value) : kpi.value}
+                    </div>
+                  )}
+                  <div className="mt-1 flex items-center justify-between text-[11px] text-[#5E6C84]">
+                    <span className="truncate">{kpi.sub}</span>
+                    <ArrowUpRight className="h-3 w-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 text-[#1769D2]" />
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Compact Financial & Capacity Summary Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {secondaryStrip.map((item) => (
+          <Card key={item.label} className="bg-white">
+            <CardContent className="p-4 flex items-center justify-between gap-3">
+              <span className="text-xs font-medium text-[#5E6C84]">{item.label}</span>
               {summaryQuery.isLoading ? (
-                <Skeleton className="mt-2 h-7 w-24" />
+                <Skeleton className="h-5 w-16" />
               ) : (
-                <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#0B1F3A]">
-                  {kpi.format === 'inr' ? formatINR(kpi.value) : kpi.value}
-                </div>
+                <span className="text-sm sm:text-base font-bold tabular-nums text-[#082B59]">
+                  {item.value}
+                </span>
               )}
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* 3 Analytics Charts */}
+      {/* Analytics Row: Revenue Analytics & Occupancy Analytics */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Floor Occupancy Overview</CardTitle>
-            <CardDescription>Occupied vs vacant beds grouped by floor</CardDescription>
-          </CardHeader>
-          <CardContent className="h-72">
-            {occupancyQuery.isLoading ? (
-              <Skeleton className="h-full w-full" />
-            ) : (occupancyQuery.data?.floorOccupancy.length ?? 0) === 0 ? (
-              <div className="flex h-full items-center justify-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-md">
-                Add rooms and beds to view floor occupancy chart.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={occupancyQuery.data?.floorOccupancy ?? []}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="floor" tick={{ fontSize: 12, fill: '#475569' }} />
-                  <YAxis tick={{ fontSize: 12, fill: '#475569' }} allowDecimals={false} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="occupiedBeds" name="Occupied" fill="#0B1F3A" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="vacantBeds" name="Vacant" fill="#059669" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Monthly Income vs Expenses</CardTitle>
-            <CardDescription>Verified collections against recorded hostel expenses (6 months)</CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-[#16A36A]" />
+                Revenue &amp; Expense Analytics
+              </CardTitle>
+              <CardDescription>
+                Monthly verified rent collections against hostel expenses (last 6 months)
+              </CardDescription>
+            </div>
+            <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+              <Link to="/reports">Full Reports</Link>
+            </Button>
           </CardHeader>
           <CardContent className="h-72">
             {incomeQuery.isLoading ? (
@@ -231,49 +343,149 @@ export const AdminDashboardPage: React.FC = () => {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={incomeQuery.data?.monthlySeries ?? []}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#475569' }} />
-                  <YAxis tick={{ fontSize: 12, fill: '#475569' }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5EAF2" />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#5E6C84' }} />
+                  <YAxis tick={{ fontSize: 12, fill: '#5E6C84' }} />
+                  <Tooltip
+                    formatter={(value) => formatINR(Number(value || 0))}
+                    contentStyle={{
+                      borderRadius: 12,
+                      borderColor: '#E5EAF2',
+                      fontSize: 12,
+                    }}
+                  />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="income" name="Verified Income (INR)" fill="#059669" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="expenses" name="Expenses (INR)" fill="#0B1F3A" radius={[3, 3, 0, 0]} />
+                  <Bar
+                    dataKey="income"
+                    name="Revenue (INR)"
+                    fill="#16A36A"
+                    radius={[6, 6, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="expenses"
+                    name="Expenses (INR)"
+                    fill="#082B59"
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             )}
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <BedDouble className="h-4 w-4 text-[#1769D2]" />
+                Occupancy Analytics by Floor
+              </CardTitle>
+              <CardDescription>
+                Occupied vs available bed capacity across floors
+              </CardDescription>
+            </div>
+            <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+              <Link to="/rooms-beds">Room Grid</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[#5E6C84]">Overall Bed Utilization</span>
+                <span className="font-bold tabular-nums text-[#082B59]">
+                  {occupiedBeds} / {totalBeds} beds ({occupancyPct}%)
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#E5EAF2]">
+                <div
+                  className="h-full rounded-full bg-[#16A36A] transition-all duration-300"
+                  style={{ width: `${Math.min(100, occupancyPct)}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="h-56">
+              {occupancyQuery.isLoading ? (
+                <Skeleton className="h-full w-full" />
+              ) : (occupancyQuery.data?.floorOccupancy.length ?? 0) === 0 ? (
+                <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#E5EAF2] text-xs text-[#5E6C84]">
+                  Add rooms and beds to display floor-wise occupancy analytics.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={occupancyQuery.data?.floorOccupancy ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EAF2" />
+                    <XAxis dataKey="floor" tick={{ fontSize: 12, fill: '#5E6C84' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#5E6C84' }} allowDecimals={false} />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: 12,
+                        borderColor: '#E5EAF2',
+                        fontSize: 12,
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar
+                      dataKey="occupiedBeds"
+                      name="Occupied"
+                      fill="#082B59"
+                      radius={[6, 6, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="vacantBeds"
+                      name="Available"
+                      fill="#1769D2"
+                      radius={[6, 6, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
+      {/* Collection Trend Chart */}
       <Card>
         <CardHeader>
-          <CardTitle>Payment Collection Trend</CardTitle>
-          <CardDescription>Verified collections vs pending screenshot approvals</CardDescription>
+          <CardTitle>Rent Collection &amp; Verification Trend</CardTitle>
+          <CardDescription>
+            Verified collections vs payments awaiting admin approval
+          </CardDescription>
         </CardHeader>
-        <CardContent className="h-64">
+        <CardContent className="h-60">
           {incomeQuery.isLoading ? (
             <Skeleton className="h-full w-full" />
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={incomeQuery.data?.monthlySeries ?? []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#475569' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#475569' }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E5EAF2" />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#5E6C84' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#5E6C84' }} />
+                <Tooltip
+                  formatter={(value) => formatINR(Number(value || 0))}
+                  contentStyle={{
+                    borderRadius: 12,
+                    borderColor: '#E5EAF2',
+                    fontSize: 12,
+                  }}
+                />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Area
                   type="monotone"
                   dataKey="income"
                   name="Verified Collected"
-                  stroke="#059669"
-                  fill="#D1FAE5"
+                  stroke="#16A36A"
+                  strokeWidth={2}
+                  fill="#DCFCE7"
                 />
                 <Area
                   type="monotone"
                   dataKey="pendingApproval"
                   name="Pending Approval"
-                  stroke="#0B1F3A"
-                  fill="#E2E8F0"
+                  stroke="#1769D2"
+                  strokeWidth={2}
+                  fill="#DBEAFE"
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -281,62 +493,13 @@ export const AdminDashboardPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Operational Tables */}
+      {/* Recent Transactions & Recent Resident Registrations */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
-              <CardTitle>Recent Admissions</CardTitle>
-              <CardDescription>Latest confirmed resident bed allocations</CardDescription>
-            </div>
-            <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
-              <Link to="/admissions">View All</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Resident</TableHead>
-                  <TableHead>Room / Bed</TableHead>
-                  <TableHead>Rent</TableHead>
-                  <TableHead>Date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(summaryQuery.data?.recentAdmissions.length ?? 0) === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-6 text-slate-500">
-                      No admissions recorded yet.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  summaryQuery.data?.recentAdmissions.map((adm) => (
-                    <TableRow key={adm._id}>
-                      <TableCell className="font-medium text-[#0B1F3A]">
-                        {adm.residentId?.fullName || 'Resident'}
-                        <div className="text-[11px] font-mono text-slate-500">
-                          {adm.residentId?.residentCode}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-mono">
-                        {adm.roomId?.roomNumber || '—'} · {adm.bedId?.bedCode || '—'}
-                      </TableCell>
-                      <TableCell className="tabular-nums">{formatINR(adm.monthlyRent)}</TableCell>
-                      <TableCell className="tabular-nums">{formatDateShort(adm.admissionDate)}</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Recent Payments</CardTitle>
-              <CardDescription>Latest rent &amp; deposit entries</CardDescription>
+              <CardTitle>Recent Transactions</CardTitle>
+              <CardDescription>Latest rent, deposit &amp; UPI payment submissions</CardDescription>
             </div>
             <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
               <Link to="/payments">View All</Link>
@@ -355,25 +518,32 @@ export const AdminDashboardPage: React.FC = () => {
               <TableBody>
                 {(summaryQuery.data?.recentPayments.length ?? 0) === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-6 text-slate-500">
-                      No payments recorded yet.
+                    <TableCell colSpan={4} className="text-center py-8 text-[#5E6C84]">
+                      No transactions recorded yet.
                     </TableCell>
                   </TableRow>
                 ) : (
                   summaryQuery.data?.recentPayments.map((pay) => (
                     <TableRow key={pay._id}>
-                      <TableCell className="font-medium text-[#0B1F3A]">
-                        {pay.residentId?.fullName || 'Resident'}
+                      <TableCell>
+                        <div className="font-semibold text-[#082B59]">
+                          {pay.residentId?.fullName || 'Resident'}
+                        </div>
+                        <div className="text-[11px] text-[#5E6C84] tabular-nums">
+                          {formatDateShort(pay.paymentDate)}
+                        </div>
                       </TableCell>
-                      <TableCell>{pay.mode}</TableCell>
-                      <TableCell className="tabular-nums font-medium">{formatINR(pay.amount)}</TableCell>
+                      <TableCell className="text-xs font-medium text-[#5E6C84]">{pay.mode}</TableCell>
+                      <TableCell className="tabular-nums font-bold text-[#082B59]">
+                        {formatINR(pay.amount)}
+                      </TableCell>
                       <TableCell
                         className={
                           pay.verificationStatus === 'VERIFIED_APPROVED'
-                            ? 'text-[#059669] font-medium'
+                            ? 'text-[#16A36A] font-semibold text-xs'
                             : pay.verificationStatus === 'REJECTED'
-                            ? 'text-red-600 font-medium'
-                            : 'text-amber-700 font-medium'
+                            ? 'text-red-600 font-semibold text-xs'
+                            : 'text-amber-700 font-semibold text-xs'
                         }
                       >
                         {pay.verificationStatus.replaceAll('_', ' ')}
@@ -385,52 +555,219 @@ export const AdminDashboardPage: React.FC = () => {
             </Table>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Recent Resident Registrations</CardTitle>
+              <CardDescription>Latest onboarding &amp; confirmed bed allocations</CardDescription>
+            </div>
+            <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+              <Link to="/admissions">View All</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Resident</TableHead>
+                  <TableHead>Room / Bed</TableHead>
+                  <TableHead>Monthly Rent</TableHead>
+                  <TableHead>Joined</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(summaryQuery.data?.recentAdmissions.length ?? 0) === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center py-8 text-[#5E6C84]">
+                      No resident registrations recorded yet.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  summaryQuery.data?.recentAdmissions.map((adm) => (
+                    <TableRow key={adm._id}>
+                      <TableCell>
+                        <div className="font-semibold text-[#082B59]">
+                          {adm.residentId?.fullName || 'Resident'}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#5E6C84]">
+                          {adm.residentId?.residentCode}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">
+                        Room {adm.roomId?.roomNumber || '—'} · {adm.bedId?.bedCode || '—'}
+                      </TableCell>
+                      <TableCell className="tabular-nums font-semibold">
+                        {formatINR(adm.monthlyRent)}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs text-[#5E6C84]">
+                        {formatDateShort(adm.admissionDate)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Upcoming Rent Reminders</CardTitle>
-          <CardDescription>Open rent invoices ordered by earliest due date</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Resident</TableHead>
-                <TableHead>Mobile</TableHead>
-                <TableHead>Billing Month</TableHead>
-                <TableHead>Balance Due</TableHead>
-                <TableHead>Due Date</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(summaryQuery.data?.upcomingRentReminders.length ?? 0) === 0 ? (
+      {/* Upcoming Rent Payments + Vacating Residents + Recent Activities */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Upcoming Rent Payments</CardTitle>
+              <CardDescription>Open rent invoices sorted by earliest due date</CardDescription>
+            </div>
+            <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+              <Link to="/payments">Manage Dues</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-6 text-slate-500">
-                    No pending rent invoices due.
-                  </TableCell>
+                  <TableHead>Resident</TableHead>
+                  <TableHead>Billing Month</TableHead>
+                  <TableHead>Balance Due</TableHead>
+                  <TableHead>Due Date</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
-              ) : (
-                summaryQuery.data?.upcomingRentReminders.map((inv) => (
-                  <TableRow key={inv._id}>
-                    <TableCell className="font-medium text-[#0B1F3A]">
-                      {inv.residentId?.fullName || 'Resident'}
+              </TableHeader>
+              <TableBody>
+                {(summaryQuery.data?.upcomingRentReminders.length ?? 0) === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-8 text-[#5E6C84]">
+                      <CheckCircle2 className="mx-auto mb-1.5 h-5 w-5 text-[#16A36A]" />
+                      All upcoming rent invoices are settled.
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums">
-                      {inv.residentId?.mobile || '—'}
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums">{inv.billingMonth}</TableCell>
-                    <TableCell className="tabular-nums font-semibold">{formatINR(inv.balanceDue)}</TableCell>
-                    <TableCell className="tabular-nums">{formatDateShort(inv.dueDate)}</TableCell>
-                    <TableCell className="text-amber-700 font-medium">{inv.status}</TableCell>
                   </TableRow>
+                ) : (
+                  summaryQuery.data?.upcomingRentReminders.map((inv) => (
+                    <TableRow key={inv._id}>
+                      <TableCell>
+                        <div className="font-semibold text-[#082B59]">
+                          {inv.residentId?.fullName || 'Resident'}
+                        </div>
+                        <div className="text-[11px] font-mono tabular-nums text-[#5E6C84]">
+                          {inv.residentId?.mobile || '—'}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums text-xs">
+                        {inv.billingMonth}
+                      </TableCell>
+                      <TableCell className="tabular-nums font-bold text-[#082B59]">
+                        {formatINR(inv.balanceDue)}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs">
+                        {formatDateShort(inv.dueDate)}
+                      </TableCell>
+                      <TableCell
+                        className={`text-xs font-semibold ${
+                          inv.status === 'OVERDUE' ? 'text-red-600' : 'text-amber-700'
+                        }`}
+                      >
+                        {inv.status}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-3">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <UserMinus className="h-4 w-4 text-amber-600" />
+                  Vacating Residents
+                </CardTitle>
+                <CardDescription>Notice period &amp; recent departures</CardDescription>
+              </div>
+              <Button asChild variant="ghost" size="sm" className="text-xs">
+                <Link to="/residents">Directory</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {(summaryQuery.data?.vacatingResidents?.length ?? 0) === 0 ? (
+                <p className="py-4 text-center text-xs text-[#5E6C84]">
+                  No residents currently on notice or recently vacated.
+                </p>
+              ) : (
+                summaryQuery.data?.vacatingResidents?.map((vr) => (
+                  <div
+                    key={vr._id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#E5EAF2] bg-[#F5F7FB]/60 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-[#082B59]">
+                        {vr.fullName}
+                      </div>
+                      <div className="text-[11px] text-[#5E6C84]">
+                        {vr.roomNumber !== '—'
+                          ? `Room ${vr.roomNumber} · ${vr.bedCode}`
+                          : vr.residentCode || 'Check-out'}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div
+                        className={`text-[11px] font-semibold ${
+                          vr.stage === 'NOTICE_PERIOD' ? 'text-amber-700' : 'text-[#5E6C84]'
+                        }`}
+                      >
+                        {vr.stage === 'NOTICE_PERIOD' ? 'Notice Period' : 'Vacated'}
+                      </div>
+                      <div className="text-[10px] tabular-nums text-[#5E6C84]">
+                        {formatDateShort(vr.date)}
+                      </div>
+                    </div>
+                  </div>
                 ))
               )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-[#1769D2]" />
+                Recent Activities
+              </CardTitle>
+              <CardDescription>Latest audited actions in this hostel</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {(summaryQuery.data?.recentActivities?.length ?? 0) === 0 ? (
+                <p className="py-4 text-center text-xs text-[#5E6C84]">
+                  Activity logs will appear as team operations run.
+                </p>
+              ) : (
+                summaryQuery.data?.recentActivities?.slice(0, 5).map((act) => (
+                  <div
+                    key={act._id}
+                    className="flex items-start justify-between gap-2 border-b border-[#E5EAF2] pb-2 last:border-b-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-[#172B4D]">
+                        {act.action.replaceAll('_', ' ')}
+                      </div>
+                      <div className="truncate text-[11px] text-[#5E6C84]">
+                        {act.userId?.name || act.actorRole} · {act.resource}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-[10px] tabular-nums text-[#5E6C84]">
+                      {formatDateShort(act.timestamp)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 };

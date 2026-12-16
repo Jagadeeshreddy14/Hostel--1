@@ -182,44 +182,46 @@ export const HostelPoliciesPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <SelectField
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="w-56"
-            aria-label="Filter policy category"
-          >
-            <option value="">All 8 Policy Sections</option>
-            {Object.entries(POLICY_CATEGORY_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </SelectField>
+    <div className="space-y-5">
+      <Card>
+        <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <SelectField
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="w-56"
+              aria-label="Filter policy category"
+            >
+              <option value="">All 8 Policy Sections</option>
+              {Object.entries(POLICY_CATEGORY_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </SelectField>
+
+            {canConfigure && (
+              <label className="flex items-center gap-2 rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-xs font-medium text-[#172B4D] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeHistory}
+                  onChange={(e) => setIncludeHistory(e.target.checked)}
+                  className="accent-[#16A36A]"
+                />
+                <History className="h-3.5 w-3.5 text-[#5E6C84]" />
+                <span>Show Revision History</span>
+              </label>
+            )}
+          </div>
 
           {canConfigure && (
-            <label className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeHistory}
-                onChange={(e) => setIncludeHistory(e.target.checked)}
-                className="accent-[#059669]"
-              />
-              <History className="h-3.5 w-3.5 text-slate-500" />
-              <span>Show Revision History</span>
-            </label>
+            <Button variant="emerald" onClick={openAdd} className="whitespace-nowrap shrink-0">
+              <Plus className="h-4 w-4" />
+              Add Policy Section
+            </Button>
           )}
-        </div>
-
-        {canConfigure && (
-          <Button variant="emerald" onClick={openAdd}>
-            <Plus className="h-4 w-4" />
-            Add Policy Section
-          </Button>
-        )}
-      </div>
+        </CardContent>
+      </Card>
 
       {policiesQuery.isLoading ? (
         <Skeleton className="h-64 w-full" />
@@ -237,18 +239,18 @@ export const HostelPoliciesPage: React.FC = () => {
             <Card key={p._id} className={p.status === 'SUPERSEDED' ? 'bg-slate-50/80' : ''}>
               <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
                 <div>
-                  <div className="flex items-center gap-2 text-xs font-medium text-[#059669]">
+                  <div className="flex items-center gap-2 text-xs font-medium text-[#16A36A]">
                     <BookText className="h-3.5 w-3.5" />
                     <span>{POLICY_CATEGORY_LABELS[p.category] || p.category}</span>
                     {canConfigure && (
                       <>
                         <span className="text-slate-300">·</span>
-                        <span className="font-mono text-[#0B1F3A]">v{p.version}</span>
+                        <span className="font-mono text-[#082B59]">v{p.version}</span>
                         <span className="text-slate-300">·</span>
                         <span
                           className={
                             p.status === 'PUBLISHED'
-                              ? 'text-[#059669]'
+                              ? 'text-[#16A36A]'
                               : p.status === 'SUPERSEDED'
                               ? 'text-slate-500'
                               : 'text-amber-700'

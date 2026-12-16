@@ -2,6 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import {
   Admission,
+  AuditLog,
   Bed,
   Building,
   Expense,
@@ -107,6 +108,10 @@ router.get('/summary', async (req: AuthenticatedRequest, res) => {
       recentAdmissions,
       recentPayments,
       upcomingRentReminders,
+      pendingApprovalCount,
+      recentActivities,
+      noticeResidents,
+      recentVacatedRecords,
     ] = await Promise.all([
       Resident.countDocuments({ hostelId: hostelObjectId }),
       Resident.countDocuments({
@@ -164,14 +169,14 @@ router.get('/summary', async (req: AuthenticatedRequest, res) => {
       ]),
       Admission.find({ hostelId: hostelObjectId })
         .sort({ admissionDate: -1 })
-        .limit(5)
+        .limit(6)
         .populate('residentId', 'fullName residentCode mobile')
         .populate('roomId', 'roomNumber building')
         .populate('bedId', 'bedCode')
         .lean(),
       Payment.find({ hostelId: hostelObjectId })
         .sort({ paymentDate: -1 })
-        .limit(5)
+        .limit(6)
         .populate('residentId', 'fullName residentCode mobile')
         .lean(),
       RentInvoice.find({
@@ -180,6 +185,30 @@ router.get('/summary', async (req: AuthenticatedRequest, res) => {
       })
         .sort({ dueDate: 1 })
         .limit(6)
+        .populate('residentId', 'fullName residentCode mobile')
+        .lean(),
+      Payment.countDocuments({
+        hostelId: hostelObjectId,
+        verificationStatus: 'PENDING_APPROVAL',
+      }),
+      AuditLog.find({ hostelId: hostelObjectId })
+        .sort({ timestamp: -1 })
+        .limit(8)
+        .populate('userId', 'name roleName')
+        .lean(),
+      Resident.find({
+        hostelId: hostelObjectId,
+        status: 'NOTICE_PERIOD',
+      })
+        .sort({ expectedVacateDate: 1, updatedAt: -1 })
+        .limit(5)
+        .populate('roomId', 'roomNumber')
+        .populate('bedId', 'bedCode')
+        .select('fullName residentCode mobile expectedVacateDate status roomId bedId')
+        .lean(),
+      VacatingRecord.find({ hostelId: hostelObjectId })
+        .sort({ vacatedAt: -1 })
+        .limit(5)
         .populate('residentId', 'fullName residentCode mobile')
         .lean(),
     ]);
@@ -196,12 +225,36 @@ router.get('/summary', async (req: AuthenticatedRequest, res) => {
         vacatedResidentsThisMonth,
         monthlyRentCollection: monthlyCollectionAgg[0]?.total ?? 0,
         pendingRent: pendingRentAgg[0]?.total ?? 0,
+        pendingApprovalCount,
         monthlyExpenses: monthlyExpensesAgg[0]?.total ?? 0,
         totalIncome: totalIncomeAgg[0]?.total ?? 0,
       },
       recentAdmissions,
       recentPayments,
       upcomingRentReminders,
+      recentActivities,
+      vacatingResidents: [
+        ...noticeResidents.map((r) => ({
+          _id: String(r._id),
+          fullName: r.fullName,
+          residentCode: r.residentCode,
+          mobile: r.mobile,
+          roomNumber: (r.roomId as { roomNumber?: string } | null)?.roomNumber || '—',
+          bedCode: (r.bedId as { bedCode?: string } | null)?.bedCode || '—',
+          date: r.expectedVacateDate || null,
+          stage: 'NOTICE_PERIOD' as const,
+        })),
+        ...recentVacatedRecords.map((v) => ({
+          _id: String(v._id),
+          fullName: (v.residentId as { fullName?: string } | null)?.fullName || 'Resident',
+          residentCode: (v.residentId as { residentCode?: string } | null)?.residentCode || '',
+          mobile: (v.residentId as { mobile?: string } | null)?.mobile || '',
+          roomNumber: '—',
+          bedCode: '—',
+          date: v.vacatedAt,
+          stage: 'VACATED' as const,
+        })),
+      ].slice(0, 6),
     });
   } catch (error) {
     res.status(500).json({

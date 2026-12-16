@@ -25,6 +25,12 @@ import {
 } from '../middleware/auth.ts';
 import { validateBody } from '../middleware/validate.ts';
 import { recordAuditLog } from '../services/audit.ts';
+import {
+  DEFAULT_WEBSITE_CONFIG,
+  UpdateWebsiteConfigSchema,
+  mergeWebsiteConfig,
+  type WebsiteConfig,
+} from '../constants/websiteDefaults.ts';
 
 const router = Router();
 router.use(requireDatabase, requireAuth);
@@ -1338,6 +1344,113 @@ router.patch(
       res.json({ policy: nextPolicy, supersededPolicyId: String(existing._id) });
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Policy revision failed.' });
+    }
+  }
+);
+
+// --- CUSTOMER WEBSITE DESIGN & LAYOUT EDITOR ---
+router.get(
+  '/website-settings',
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN'),
+  requirePermissions('hostel:configure'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const hostel = await Hostel.findById(req.scopedHostelId)
+        .select('name location websiteConfig')
+        .lean();
+      if (!hostel) {
+        res.status(404).json({ error: 'Active hostel not found.' });
+        return;
+      }
+
+      const config = mergeWebsiteConfig(
+        (hostel as { websiteConfig?: Partial<WebsiteConfig> }).websiteConfig ?? null
+      );
+      res.json({
+        hostelId: req.scopedHostelId,
+        hostelName: hostel.name,
+        websiteConfig: config,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Failed to load website design settings.',
+      });
+    }
+  }
+);
+
+router.put(
+  '/website-settings',
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN'),
+  requirePermissions('hostel:configure'),
+  validateBody(UpdateWebsiteConfigSchema),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const payload = req.body as z.infer<typeof UpdateWebsiteConfigSchema>;
+      const existing = await Hostel.findById(req.scopedHostelId);
+      if (!existing) {
+        res.status(404).json({ error: 'Active hostel not found.' });
+        return;
+      }
+
+      const now = new Date();
+      let nextConfig: WebsiteConfig;
+
+      if (payload.resetToDefault) {
+        nextConfig = {
+          ...DEFAULT_WEBSITE_CONFIG,
+          sections: { ...DEFAULT_WEBSITE_CONFIG.sections },
+          highlights: DEFAULT_WEBSITE_CONFIG.highlights.map((h) => ({ ...h })),
+          updatedAt: now.toISOString(),
+        };
+      } else {
+        const plain = existing.toObject() as { websiteConfig?: Partial<WebsiteConfig> };
+        const current = mergeWebsiteConfig(plain.websiteConfig ?? null);
+        nextConfig = mergeWebsiteConfig({
+          ...current,
+          ...payload,
+          sections: {
+            ...current.sections,
+            ...(payload.sections ?? {}),
+          },
+          highlights: payload.highlights ?? current.highlights,
+          updatedAt: now.toISOString(),
+        });
+      }
+
+      existing.set('websiteConfig', {
+        ...nextConfig,
+        updatedAt: now,
+      });
+      existing.markModified('websiteConfig');
+      await existing.save();
+
+      await recordAuditLog({
+        organizationId: req.auth!.organizationId,
+        hostelId: req.scopedHostelId!,
+        actorId: req.auth!.userId,
+        actorRole: req.auth!.roleName,
+        action: payload.resetToDefault ? 'RESET_WEBSITE_DESIGN' : 'UPDATE_WEBSITE_DESIGN',
+        entityType: 'Hostel',
+        entityId: String(existing._id),
+        deviceId: req.auth!.deviceId,
+        details: {
+          layoutTemplate: nextConfig.layoutTemplate,
+          colorTheme: nextConfig.colorTheme,
+          resetToDefault: Boolean(payload.resetToDefault),
+        },
+        ipAddress: req.ip || '',
+      });
+
+      res.json({
+        hostelId: String(existing._id),
+        hostelName: existing.name,
+        websiteConfig: nextConfig,
+      });
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : 'Failed to save website design settings.',
+      });
     }
   }
 );

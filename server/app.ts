@@ -13,6 +13,7 @@ import userDeviceRoutes from './routes/users.ts';
 import configurationRoutes from './routes/configuration.ts';
 import publicRoutes from './routes/public.ts';
 import phonepeRoutes from './routes/phonepe.ts';
+import backupsRoutes from './routes/backups.ts';
 
 export function createApiApp() {
   const app = express();
@@ -74,6 +75,7 @@ export function createApiApp() {
   app.use('/api', roomRoutes);
   app.use('/api', financeRoutes);
   app.use('/api', operationsRoutes);
+  app.use('/api', backupsRoutes);
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });

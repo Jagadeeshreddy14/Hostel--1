@@ -254,47 +254,59 @@ export const RentConfigurationPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950">
-        <ShieldCheck className="h-4 w-4 shrink-0 text-[#059669] mt-0.5" />
+    <div className="space-y-5">
+      <div className="flex items-start gap-3 rounded-2xl border border-[#E5EAF2] bg-white p-4 text-xs text-[#172B4D]">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-[#16A36A] mt-0.5" />
         <div>
           <strong>Historical Rate Protection:</strong> Updating a rent plan automatically versions and archives the prior rate as <span className="font-mono">HISTORICAL</span>. Existing generated rent invoices are never altered retroactively.
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <SelectField
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-48"
-            aria-label="Filter rent plan status"
-          >
-            <option value="ACTIVE">Active Pricing</option>
-            <option value="HISTORICAL">Historical Revisions</option>
-            <option value="">All Plans &amp; History</option>
-          </SelectField>
-          <SelectField
-            value={sharingFilter}
-            onChange={(e) => setSharingFilter(e.target.value)}
-            className="w-44"
-            aria-label="Filter sharing type"
-          >
-            <option value="">All Sharing Types</option>
-            <option value="1">1-Sharing</option>
-            <option value="2">2-Sharing</option>
-            <option value="3">3-Sharing</option>
-            <option value="4">4-Sharing</option>
-          </SelectField>
-        </div>
+      <Card>
+        <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex rounded-xl bg-[#F5F7FB] p-1">
+              {[
+                { key: 'ACTIVE', label: 'Active Pricing' },
+                { key: 'HISTORICAL', label: 'Historical Revisions' },
+                { key: '', label: 'All History' },
+              ].map((tab) => (
+                <button
+                  key={tab.key || 'all'}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    statusFilter === tab.key
+                      ? 'bg-[#082B59] text-white shadow-xs'
+                      : 'text-[#5E6C84] hover:text-[#082B59]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <SelectField
+              value={sharingFilter}
+              onChange={(e) => setSharingFilter(e.target.value)}
+              className="w-44"
+              aria-label="Filter sharing type"
+            >
+              <option value="">All Sharing Types</option>
+              <option value="1">1-Sharing</option>
+              <option value="2">2-Sharing</option>
+              <option value="3">3-Sharing</option>
+              <option value="4">4-Sharing</option>
+            </SelectField>
+          </div>
 
-        {canConfigure && (
-          <Button variant="emerald" onClick={openAdd}>
-            <Plus className="h-4 w-4" />
-            Add Rent Plan
-          </Button>
-        )}
-      </div>
+          {canConfigure && (
+            <Button variant="emerald" onClick={openAdd} className="whitespace-nowrap shrink-0">
+              <Plus className="h-4 w-4" />
+              Add Rent Plan
+            </Button>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="p-0">
@@ -328,12 +340,12 @@ export const RentConfigurationPage: React.FC = () => {
                 plansQuery.data?.items.map((p) => (
                   <TableRow key={p._id}>
                     <TableCell>
-                      <div className="font-semibold text-[#0B1F3A]">
+                      <div className="font-semibold text-[#082B59]">
                         {p.sharingType}-Sharing · {p.roomTypeLabel}
                       </div>
                       <div className="font-mono text-[11px] text-slate-500">Version v{p.version}</div>
                     </TableCell>
-                    <TableCell className="tabular-nums font-semibold text-[#059669]">
+                    <TableCell className="tabular-nums font-semibold text-[#16A36A]">
                       {formatINR(p.monthlyRent)}
                     </TableCell>
                     <TableCell className="tabular-nums text-xs">
@@ -355,7 +367,7 @@ export const RentConfigurationPage: React.FC = () => {
                     </TableCell>
                     <TableCell
                       className={
-                        p.status === 'ACTIVE' ? 'font-medium text-[#059669]' : 'text-slate-500'
+                        p.status === 'ACTIVE' ? 'font-medium text-[#16A36A]' : 'text-slate-500'
                       }
                     >
                       {p.status}

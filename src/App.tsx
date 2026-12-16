@@ -36,6 +36,8 @@ import { FacilitiesPage } from './pages/FacilitiesPage';
 import { RentConfigurationPage } from './pages/RentConfigurationPage';
 import { PaymentSettingsPage } from './pages/PaymentSettingsPage';
 import { HostelPoliciesPage } from './pages/HostelPoliciesPage';
+import { BackupsPage, SyncCenterPage } from './pages/SyncAndBackupPages';
+import { WebsiteEditorPage } from './pages/WebsiteEditorPage';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 
 const queryClient = new QueryClient({
@@ -119,6 +121,7 @@ const AuthenticatedApp: React.FC = () => {
         <Route path="/" element={<HomePage />} />
         <Route path="/home" element={<HomePage />} />
         <Route path="/login" element={<AuthGate />} />
+        <Route path="/signup" element={<AuthGate />} />
         <Route path="/forgot-password" element={<AuthGate />} />
         <Route path="/reset-password" element={<AuthGate />} />
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -127,13 +130,19 @@ const AuthenticatedApp: React.FC = () => {
   }
 
   return (
-    <AppShell>
-      <Routes>
-        <Route path="/" element={<RoleDashboardRedirect />} />
-        <Route path="/login" element={<RoleDashboardRedirect />} />
-        <Route path="/forgot-password" element={<RoleDashboardRedirect />} />
-        <Route path="/reset-password" element={<RoleDashboardRedirect />} />
-        <Route path="/dashboard" element={<RoleDashboardRedirect />} />
+    <Routes>
+      <Route path="/home" element={<HomePage />} />
+      <Route
+        path="*"
+        element={
+          <AppShell>
+            <Routes>
+              <Route path="/" element={<RoleDashboardRedirect />} />
+              <Route path="/login" element={<RoleDashboardRedirect />} />
+              <Route path="/signup" element={<RoleDashboardRedirect />} />
+              <Route path="/forgot-password" element={<RoleDashboardRedirect />} />
+              <Route path="/reset-password" element={<RoleDashboardRedirect />} />
+              <Route path="/dashboard" element={<RoleDashboardRedirect />} />
         <Route
           path="/admin/dashboard"
           element={
@@ -271,6 +280,16 @@ const AuthenticatedApp: React.FC = () => {
           }
         />
         <Route
+          path="/website-editor"
+          element={
+            <RequireAdminDashboard>
+              <RequirePermission permission="hostel:configure">
+                <WebsiteEditorPage />
+              </RequirePermission>
+            </RequireAdminDashboard>
+          }
+        />
+        <Route
           path="/buildings"
           element={
             <RequireAdminDashboard>
@@ -320,6 +339,24 @@ const AuthenticatedApp: React.FC = () => {
             </RequireAdminDashboard>
           }
         />
+        <Route
+          path="/sync-center"
+          element={
+            <RequireAdminDashboard>
+              <SyncCenterPage />
+            </RequireAdminDashboard>
+          }
+        />
+        <Route
+          path="/backups"
+          element={
+            <RequireAdminDashboard>
+              <RequirePermission permission="hostel:configure">
+                <BackupsPage />
+              </RequirePermission>
+            </RequireAdminDashboard>
+          }
+        />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route
           path="/settings"
@@ -329,9 +366,12 @@ const AuthenticatedApp: React.FC = () => {
             </RequirePermission>
           }
         />
-        <Route path="*" element={<RoleDashboardRedirect />} />
-      </Routes>
-    </AppShell>
+              <Route path="*" element={<RoleDashboardRedirect />} />
+            </Routes>
+          </AppShell>
+        }
+      />
+    </Routes>
   );
 };
 

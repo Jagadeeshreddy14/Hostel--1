@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, FileLock2, Plus, Search } from 'lucide-react';
+import { Ban, FileLock2, Plus, Search, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { apiGet, apiSend } from '../lib/apiClient';
@@ -86,64 +86,66 @@ export const AdmissionsPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
+    <div className="space-y-5">
+      <Card>
+        <CardContent className="p-4 sm:p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap flex-1 items-center gap-2.5">
+            <div className="relative flex-1 min-w-[220px] max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E6C84]" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search admission no., resident..."
+                className="pl-9"
+              />
+            </div>
+            <SelectField
+              value={statusFilter}
               onChange={(e) => {
-                setSearch(e.target.value);
+                setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search admission no., resident..."
-              className="pl-9"
+              className="w-40"
+              aria-label="Filter admission status"
+            >
+              <option value="">All Statuses</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="PENDING">Pending</option>
+              <option value="CANCELLED">Cancelled</option>
+            </SelectField>
+            <Input
+              type="date"
+              value={fromDate}
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                setPage(1);
+              }}
+              className="w-40"
+              aria-label="From date"
+            />
+            <Input
+              type="date"
+              value={toDate}
+              onChange={(e) => {
+                setToDate(e.target.value);
+                setPage(1);
+              }}
+              className="w-40"
+              aria-label="To date"
             />
           </div>
-          <SelectField
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-36"
-            aria-label="Filter admission status"
-          >
-            <option value="">All Statuses</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="PENDING">Pending</option>
-            <option value="CANCELLED">Cancelled</option>
-          </SelectField>
-          <Input
-            type="date"
-            value={fromDate}
-            onChange={(e) => {
-              setFromDate(e.target.value);
-              setPage(1);
-            }}
-            className="w-36"
-            aria-label="From date"
-          />
-          <Input
-            type="date"
-            value={toDate}
-            onChange={(e) => {
-              setToDate(e.target.value);
-              setPage(1);
-            }}
-            className="w-36"
-            aria-label="To date"
-          />
-        </div>
 
-        {canAdmit && (
-          <Button variant="emerald" onClick={() => setAdmitOpen(true)}>
-            <Plus className="h-4 w-4" />
-            New Admission
-          </Button>
-        )}
-      </div>
+          {canAdmit && (
+            <Button variant="emerald" onClick={() => setAdmitOpen(true)}>
+              <Plus className="h-4 w-4" />
+              New Admission
+            </Button>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="p-0">
@@ -155,7 +157,7 @@ export const AdmissionsPage: React.FC = () => {
                 <TableHead>Mobile / KYC</TableHead>
                 <TableHead>Room / Bed</TableHead>
                 <TableHead>Rent / Deposit</TableHead>
-                <TableHead>Date</TableHead>
+                <TableHead>Joining Date</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -169,48 +171,59 @@ export const AdmissionsPage: React.FC = () => {
                 </TableRow>
               ) : (admissionsQuery.data?.items.length ?? 0) === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-10 text-center text-slate-500">
+                  <TableCell colSpan={8} className="py-12 text-center text-[#5E6C84]">
+                    <UserPlus className="mx-auto mb-2 h-6 w-6 text-[#1769D2]/60" />
                     No admissions recorded for the selected filters.
                   </TableCell>
                 </TableRow>
               ) : (
                 admissionsQuery.data?.items.map((adm) => (
                   <TableRow key={adm._id}>
-                    <TableCell className="font-mono text-xs font-semibold text-[#0B1F3A]">
-                      {adm.admissionNumber || '—'}
-                      <div className="text-[11px] font-normal text-slate-500">
+                    <TableCell>
+                      <div className="font-mono text-xs font-bold text-[#082B59]">
+                        {adm.admissionNumber || '—'}
+                      </div>
+                      <div className="text-[11px] text-[#5E6C84]">
                         {adm.admissionSource || 'WALK_IN'}
                       </div>
                     </TableCell>
-                    <TableCell className="font-medium text-[#0B1F3A]">
-                      {adm.residentId?.fullName || 'Resident'}
-                      <div className="font-mono text-[11px] text-slate-500">
+                    <TableCell>
+                      <div className="font-semibold text-[#082B59]">
+                        {adm.residentId?.fullName || 'Resident'}
+                      </div>
+                      <div className="font-mono text-[11px] text-[#5E6C84]">
                         {adm.residentId?.residentCode}
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="font-mono tabular-nums">{adm.residentId?.mobile || '—'}</div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="font-mono tabular-nums text-xs">
+                        {adm.residentId?.mobile || '—'}
+                      </div>
+                      <div className="text-[11px] text-[#5E6C84]">
                         KYC: {adm.residentId?.kycStatus || 'PENDING'}{' '}
                         {adm.residentId?.idNumberMasked ? `· ${adm.residentId.idNumberMasked}` : ''}
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono">
-                      {adm.roomId?.roomNumber || '—'} · {adm.bedId?.bedCode || '—'}
+                    <TableCell className="font-mono text-xs font-semibold text-[#082B59]">
+                      Room {adm.roomId?.roomNumber || '—'} · {adm.bedId?.bedCode || '—'}
                     </TableCell>
                     <TableCell className="tabular-nums">
-                      <div>{formatINR(adm.monthlyRent)}/mo</div>
-                      <div className="text-[11px] text-slate-500">
-                        Dep: {formatINR(adm.securityDeposit)}
+                      <div className="font-semibold text-[#082B59]">
+                        {formatINR(adm.monthlyRent)}/mo
+                      </div>
+                      <div className="text-[11px] text-[#5E6C84]">
+                        Deposit: {formatINR(adm.securityDeposit)}
                       </div>
                     </TableCell>
-                    <TableCell className="tabular-nums">{formatDateShort(adm.admissionDate)}</TableCell>
+                    <TableCell className="tabular-nums text-xs text-[#5E6C84]">
+                      {formatDateShort(adm.admissionDate)}
+                    </TableCell>
                     <TableCell
-                      className={`font-semibold ${
+                      className={`text-xs font-semibold ${
                         adm.status === 'CONFIRMED'
-                          ? 'text-[#059669]'
+                          ? 'text-[#16A36A]'
                           : adm.status === 'CANCELLED'
-                          ? 'text-rose-600'
+                          ? 'text-red-600'
                           : 'text-amber-700'
                       }`}
                     >
@@ -223,7 +236,7 @@ export const AdmissionsPage: React.FC = () => {
                           size="sm"
                           onClick={() => setProfileResidentId(adm.residentId?._id || null)}
                         >
-                          <FileLock2 className="h-3.5 w-3.5" />
+                          <FileLock2 className="h-3.5 w-3.5 text-[#1769D2]" />
                           Profile &amp; KYC
                         </Button>
                       )}
@@ -247,7 +260,7 @@ export const AdmissionsPage: React.FC = () => {
       </Card>
 
       {admissionsQuery.data && admissionsQuery.data.pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-slate-600">
+        <div className="flex items-center justify-between text-xs text-[#5E6C84]">
           <span className="tabular-nums">
             Page {admissionsQuery.data.pagination.page} of {admissionsQuery.data.pagination.totalPages} ·{' '}
             {admissionsQuery.data.pagination.total} admissions

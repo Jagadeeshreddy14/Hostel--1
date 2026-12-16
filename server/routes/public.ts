@@ -10,6 +10,11 @@ import {
   Room,
 } from '../models/index.ts';
 import { AVAILABLE_BED_STATUSES } from '../services/roomOccupancy.ts';
+import {
+  DEFAULT_WEBSITE_CONFIG,
+  mergeWebsiteConfig,
+  type WebsiteConfig,
+} from '../constants/websiteDefaults.ts';
 
 const router = Router();
 
@@ -97,6 +102,7 @@ const FALLBACK_OVERVIEW = {
     phonePeUpiReady: true,
     acceptedMethods: ['UPI', 'BANK_TRANSFER', 'CASH'],
   },
+  websiteConfig: DEFAULT_WEBSITE_CONFIG,
 };
 
 // Public non-PII marketing & hostel showcase endpoint for the unauthenticated Home page
@@ -110,7 +116,7 @@ router.get('/public/hostel-overview', async (_req, res) => {
     const hostel = await Hostel.findOne({ status: 'ACTIVE' })
       .sort({ createdAt: 1 })
       .select(
-        'name type location capacity contactDetails address operatingSettings'
+        'name type location capacity contactDetails address operatingSettings websiteConfig'
       )
       .lean();
 
@@ -178,6 +184,9 @@ router.get('/public/hostel-overview', async (_req, res) => {
           ? paymentSettings.acceptedPaymentMethods
           : ['UPI', 'BANK_TRANSFER', 'CASH'],
       },
+      websiteConfig: mergeWebsiteConfig(
+        (hostel as { websiteConfig?: Partial<WebsiteConfig> }).websiteConfig ?? null
+      ),
     });
   } catch {
     res.json(FALLBACK_OVERVIEW);

@@ -8,6 +8,7 @@ import {
   Device,
   Hostel,
   Organization,
+  Resident,
   Role,
   Session,
   User,
@@ -104,6 +105,31 @@ const LoginSchema = z
     path: ['identifier'],
   });
 
+const SignupSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name').max(120),
+  email: z.string().trim().email('Enter a valid email address'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128)
+    .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'Password must include both letters and numbers'),
+  emergencyContact: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit emergency contact mobile')
+    .optional()
+    .or(z.literal('')),
+  occupationOrCollege: z.string().trim().max(160).optional(),
+  accountType: z.enum(['RESIDENT', 'STAFF']).optional().default('RESIDENT'),
+  deviceId: z.string().trim().min(4).max(120).optional(),
+  deviceName: z.string().trim().min(2).max(140).optional(),
+  deviceType: DeviceTypeEnum.optional(),
+});
+
 const ChangePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(128),
   newPassword: z
@@ -173,6 +199,7 @@ function buildUserResponse(
     organizationId: unknown;
     primaryHostelId: unknown;
     hostelIds?: unknown[];
+    approvalStatus?: string;
     emailVerified?: boolean;
     phoneVerified?: boolean;
   },
@@ -203,6 +230,7 @@ function buildUserResponse(
         : [String(user.primaryHostelId)],
     hostelName: hostel?.name || 'Sri Srinivasa Boys Hostel',
     hostelLocation: hostel?.location || 'Dilsukhnagar, Hyderabad',
+    approvalStatus: user.approvalStatus || 'APPROVED',
     emailVerified: Boolean(user.emailVerified),
     phoneVerified: Boolean(user.phoneVerified),
     deviceId,
@@ -356,6 +384,205 @@ router.post('/setup', requireDatabase, validateBody(SetupSchema), async (req, re
   }
 });
 
+router.post('/signup', requireDatabase, authLimiter, validateBody(SignupSchema), async (req, res) => {
+  try {
+    const existingUsers = await User.countDocuments({});
+    if (existingUsers === 0) {
+      res.status(409).json({
+        error: 'Hostel organization is not initialized yet. Complete initial Admin Setup first.',
+      });
+      return;
+    }
+
+    const hostel = await Hostel.findOne({ status: 'ACTIVE' }).sort({ createdAt: 1 });
+    if (!hostel) {
+      res.status(409).json({ error: 'No active hostel is configured for resident sign-up yet.' });
+      return;
+    }
+
+    const body = req.body as z.infer<typeof SignupSchema>;
+    const normalizedEmail = body.email.trim().toLowerCase();
+    const normalizedPhone = body.phone.trim();
+
+    const duplicateUser = await User.findOne({
+      organizationId: hostel.organizationId,
+      $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
+    }).lean();
+
+    if (duplicateUser) {
+      res.status(409).json({
+        error: 'An account with this email or mobile number already exists. Please sign in instead.',
+      });
+      return;
+    }
+
+    const residentRole = await Role.findOneAndUpdate(
+      { organizationId: hostel.organizationId, name: 'RESIDENT' },
+      {
+        $setOnInsert: {
+          permissions: ROLE_DEFAULT_PERMISSIONS.RESIDENT,
+          description: `${ROLE_LABELS.RESIDENT} self-service portal role`,
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    const passwordHash = await bcrypt.hash(body.password, 12);
+
+    const requestedAccountType = body.accountType === 'STAFF' ? 'STAFF' : 'RESIDENT';
+
+    const existingResident = await Resident.findOne({
+      hostelId: hostel._id,
+      mobile: normalizedPhone,
+    });
+
+    // Only pre-admitted ACTIVE residents matching their office mobile record activate immediately.
+    // New unverified residents and all staff sign-up requests require administrator approval.
+    const isPreAdmittedActiveResident =
+      requestedAccountType === 'RESIDENT' && existingResident?.status === 'ACTIVE';
+    const initialApprovalStatus = isPreAdmittedActiveResident ? 'APPROVED' : 'PENDING_APPROVAL';
+
+    if (requestedAccountType === 'RESIDENT') {
+      if (!existingResident) {
+        const codeSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+        await Resident.create({
+          organizationId: hostel.organizationId,
+          hostelId: hostel._id,
+          residentCode: `SSBH-${codeSuffix}`,
+          fullName: body.name.trim(),
+          mobile: normalizedPhone,
+          emergencyContact:
+            body.emergencyContact && /^[6-9]\d{9}$/.test(body.emergencyContact.trim())
+              ? body.emergencyContact.trim()
+              : normalizedPhone,
+          email: normalizedEmail,
+          occupationOrCollege: body.occupationOrCollege?.trim() || '',
+          kycStatus: 'PENDING',
+          status: 'ACTIVE',
+          monthlyRent: 0,
+          securityDeposit: 0,
+        });
+      } else if (!existingResident.email) {
+        existingResident.email = normalizedEmail;
+        await existingResident.save();
+      }
+    }
+
+    const createdUser = await User.create({
+      organizationId: hostel.organizationId,
+      hostelIds: [hostel._id],
+      primaryHostelId: hostel._id,
+      roleId: residentRole._id,
+      // Strictly enforce lowest-privilege RESIDENT role on self-registration regardless of request body
+      role: 'RESIDENT',
+      permissions: [...ROLE_DEFAULT_PERMISSIONS.RESIDENT],
+      name: body.name.trim(),
+      email: normalizedEmail,
+      phone: normalizedPhone,
+      passwordHash,
+      isActive: true,
+      approvalStatus: initialApprovalStatus,
+      requestedAccountType,
+      emailVerified: false,
+      phoneVerified: false,
+      lastLoginAt: isPreAdmittedActiveResident ? new Date() : null,
+    });
+
+    const { deviceId, deviceName, deviceType, userAgent } = inferDeviceMetadata(req);
+
+    await recordAuditLog({
+      organizationId: String(hostel.organizationId),
+      hostelId: String(hostel._id),
+      actorId: String(createdUser._id),
+      actorRole: 'RESIDENT',
+      action: isPreAdmittedActiveResident
+        ? 'RESIDENT_SELF_SIGNUP'
+        : 'ACCOUNT_SIGNUP_PENDING_APPROVAL',
+      entityType: 'User',
+      entityId: String(createdUser._id),
+      deviceId,
+      details: { deviceType, deviceName, requestedAccountType, approvalStatus: initialApprovalStatus },
+      ipAddress: req.ip || '',
+    });
+
+    if (!isPreAdmittedActiveResident) {
+      res.status(201).json({
+        requiresApproval: true,
+        approvalStatus: 'PENDING_APPROVAL',
+        requestedAccountType,
+        message:
+          requestedAccountType === 'STAFF'
+            ? 'Your staff registration request has been submitted for administrator review and role assignment.'
+            : 'Your registration request has been submitted and is pending administrator approval.',
+        user: {
+          id: String(createdUser._id),
+          name: createdUser.name,
+          email: createdUser.email,
+          phone: createdUser.phone,
+          requestedAccountType,
+          approvalStatus: 'PENDING_APPROVAL',
+        },
+      });
+      return;
+    }
+
+    await Device.findOneAndUpdate(
+      { userId: createdUser._id, deviceId },
+      {
+        $set: {
+          organizationId: hostel.organizationId,
+          hostelId: hostel._id,
+          deviceName,
+          deviceType,
+          lastSeenAt: new Date(),
+          isTrusted: true,
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    const rawRefreshToken = crypto.randomBytes(48).toString('hex');
+    const sessionDoc = await Session.create({
+      userId: createdUser._id,
+      organizationId: hostel.organizationId,
+      hostelId: hostel._id,
+      deviceId,
+      refreshTokenHash: hashOpaqueToken(rawRefreshToken),
+      expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+      userAgent,
+      ipAddress: req.ip || '',
+    });
+
+    setRefreshCookie(req, res, rawRefreshToken, REFRESH_TTL_MS);
+    const token = signAccessToken({
+      userId: String(createdUser._id),
+      sessionId: String(sessionDoc._id),
+      deviceId,
+      organizationId: String(hostel.organizationId),
+    });
+
+    res.status(201).json({
+      requiresApproval: false,
+      approvalStatus: 'APPROVED',
+      token,
+      expiresInSeconds: ACCESS_EXPIRES_SECONDS,
+      deviceId,
+      ...(deviceType === 'WINDOWS_DESKTOP' ? { refreshToken: rawRefreshToken } : {}),
+      user: buildUserResponse(createdUser, hostel, deviceId),
+    });
+  } catch (error) {
+    const code = (error as { code?: number })?.code;
+    res.status(code === 11000 ? 409 : 500).json({
+      error:
+        code === 11000
+          ? 'An account with this email or mobile number already exists.'
+          : error instanceof Error
+          ? error.message
+          : 'Registration failed.',
+    });
+  }
+});
+
 router.post('/login', requireDatabase, authLimiter, validateBody(LoginSchema), async (req, res) => {
   try {
     const body = req.body as z.infer<typeof LoginSchema>;
@@ -411,6 +638,30 @@ router.post('/login', requireDatabase, authLimiter, validateBody(LoginSchema), a
 
       await user.save();
       res.status(401).json({ error: 'Invalid email/mobile or password.' });
+      return;
+    }
+
+    if (user.approvalStatus === 'PENDING_APPROVAL') {
+      res.status(403).json({
+        error: 'Your account is pending administrator approval. Please check back once approved.',
+        code: 'ACCOUNT_PENDING_APPROVAL',
+        approvalStatus: 'PENDING_APPROVAL',
+        requestedAccountType: user.requestedAccountType || 'RESIDENT',
+        userName: user.name,
+      });
+      return;
+    }
+
+    if (user.approvalStatus === 'REJECTED') {
+      res.status(403).json({
+        error:
+          user.approvalRemarks ||
+          'Your registration request was declined by the hostel administrator.',
+        code: 'ACCOUNT_REJECTED',
+        approvalStatus: 'REJECTED',
+        approvalRemarks: user.approvalRemarks || '',
+        userName: user.name,
+      });
       return;
     }
 
@@ -537,11 +788,18 @@ router.post('/refresh', requireDatabase, async (req, res) => {
       Device.findOne({ userId: session.userId, deviceId: session.deviceId }),
     ]);
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || user.approvalStatus === 'PENDING_APPROVAL' || user.approvalStatus === 'REJECTED') {
       session.revokedAt = new Date();
       await session.save();
       clearRefreshCookie(req, res);
-      res.status(403).json({ error: 'Account is disabled.' });
+      res.status(403).json({
+        error:
+          user?.approvalStatus === 'PENDING_APPROVAL'
+            ? 'Account is pending administrator approval.'
+            : user?.approvalStatus === 'REJECTED'
+            ? 'Account registration was declined.'
+            : 'Account is disabled.',
+      });
       return;
     }
 

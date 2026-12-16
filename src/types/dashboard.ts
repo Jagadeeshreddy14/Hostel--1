@@ -40,6 +40,7 @@ export interface DashboardSummaryResponse {
     vacatedResidentsThisMonth: number;
     monthlyRentCollection: number;
     pendingRent: number;
+    pendingApprovalCount?: number;
     monthlyExpenses: number;
     totalIncome: number;
   };
@@ -67,6 +68,25 @@ export interface DashboardSummaryResponse {
     dueDate: string;
     status: string;
     residentId?: { fullName: string; residentCode: string; mobile: string };
+  }>;
+  recentActivities?: Array<{
+    _id: string;
+    action: string;
+    resource: string;
+    resourceId: string;
+    actorRole: string;
+    timestamp: string;
+    userId?: { name?: string; roleName?: string } | null;
+  }>;
+  vacatingResidents?: Array<{
+    _id: string;
+    fullName: string;
+    residentCode?: string;
+    mobile?: string;
+    roomNumber: string;
+    bedCode: string;
+    date: string | null;
+    stage: 'NOTICE_PERIOD' | 'VACATED';
   }>;
 }
 

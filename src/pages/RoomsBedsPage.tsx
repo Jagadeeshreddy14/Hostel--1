@@ -175,38 +175,38 @@ export const RoomsBedsPage: React.FC = () => {
       <div className="space-y-5">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base text-[#0B1F3A]">
+            <CardTitle className="text-base text-[#082B59]">
               My Assigned Room &amp; Bed
             </CardTitle>
           </CardHeader>
           <CardContent>
             {!myRoom ? (
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-[#5E6C84]">
                 No room or bed is currently assigned to your resident profile.
               </p>
             ) : (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-sm">
                 <div>
-                  <p className="text-xs text-slate-500">Building &amp; Floor</p>
-                  <p className="font-semibold text-[#0B1F3A]">
+                  <p className="text-xs text-[#5E6C84]">Building &amp; Floor</p>
+                  <p className="font-bold text-[#082B59] mt-0.5">
                     {myRoom.building} · Floor {myRoom.floor}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Room Number</p>
-                  <p className="font-mono font-semibold text-[#0B1F3A]">
+                  <p className="text-xs text-[#5E6C84]">Room Number</p>
+                  <p className="font-mono font-bold text-[#082B59] mt-0.5">
                     {myRoom.roomNumber} ({myRoom.sharingType}-Sharing)
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Assigned Bed</p>
-                  <p className="font-mono font-semibold text-[#059669]">
+                  <p className="text-xs text-[#5E6C84]">Assigned Bed</p>
+                  <p className="font-mono font-bold text-[#16A36A] mt-0.5">
                     {activeAlloc?.bedId?.bedCode || '—'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Monthly Rent</p>
-                  <p className="font-semibold tabular-nums text-[#0B1F3A]">
+                  <p className="text-xs text-[#5E6C84]">Monthly Rent</p>
+                  <p className="font-bold tabular-nums text-[#082B59] mt-0.5">
                     {formatINR(activeAlloc?.monthlyRent ?? myRoom.monthlyRent)}
                   </p>
                 </div>
@@ -217,7 +217,7 @@ export const RoomsBedsPage: React.FC = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base text-[#0B1F3A]">My Allocation History</CardTitle>
+            <CardTitle className="text-base text-[#082B59]">My Allocation History</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
@@ -233,7 +233,7 @@ export const RoomsBedsPage: React.FC = () => {
               <TableBody>
                 {myAllocations.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-6 text-center text-slate-500">
+                    <TableCell colSpan={5} className="py-6 text-center text-[#5E6C84]">
                       No allocation history recorded.
                     </TableCell>
                   </TableRow>
@@ -246,7 +246,7 @@ export const RoomsBedsPage: React.FC = () => {
                       <TableCell className="tabular-nums">
                         {formatDateShort(a.allocationDate || a.allocatedAt || '')}
                       </TableCell>
-                      <TableCell className="font-medium">{a.allocationStatus}</TableCell>
+                      <TableCell className="font-semibold text-[#082B59]">{a.allocationStatus}</TableCell>
                     </TableRow>
                   ))
                 )}
@@ -258,7 +258,7 @@ export const RoomsBedsPage: React.FC = () => {
         {myTransfers.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base text-[#0B1F3A]">My Bed Transfer History</CardTitle>
+              <CardTitle className="text-base text-[#082B59]">My Bed Transfer History</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <Table>
@@ -276,7 +276,7 @@ export const RoomsBedsPage: React.FC = () => {
                       <TableCell className="font-mono">
                         {t.fromRoomId?.roomNumber} / {t.fromBedId?.bedCode}
                       </TableCell>
-                      <TableCell className="font-mono">
+                      <TableCell className="font-mono font-semibold text-[#16A36A]">
                         {t.toRoomId?.roomNumber} / {t.toBedId?.bedCode}
                       </TableCell>
                       <TableCell className="tabular-nums">{formatDateShort(t.transferDate)}</TableCell>
@@ -301,113 +301,185 @@ export const RoomsBedsPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Top Action & View Switcher */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('GRID')}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-              tab === 'GRID'
-                ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            Visual Grid
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('TABLE')}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-              tab === 'TABLE'
-                ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <TableProperties className="h-3.5 w-3.5" />
-            Room Table
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('OCCUPANCY')}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-              tab === 'OCCUPANCY'
-                ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <BarChart3 className="h-3.5 w-3.5" />
-            Occupancy Dashboard
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('ALLOCATIONS')}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-              tab === 'ALLOCATIONS'
-                ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <BedDouble className="h-3.5 w-3.5" />
-            Allocations &amp; Transfers ({activeAllocations.length})
-          </button>
-          {provisionalPendingCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setTab('OFFLINE_QUEUE')}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                tab === 'OFFLINE_QUEUE'
-                  ? 'border-[#D97706] bg-[#D97706] text-white'
-                  : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5" />
-              Provisional / Conflicts ({provisionalPendingCount})
-            </button>
-          )}
-        </div>
+      <Card>
+        <CardContent className="p-4 space-y-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap gap-1.5 rounded-xl bg-[#F5F7FB] p-1">
+              <button
+                type="button"
+                onClick={() => setTab('GRID')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  tab === 'GRID'
+                    ? 'bg-[#082B59] text-white shadow-xs'
+                    : 'text-[#5E6C84] hover:text-[#082B59]'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Visual Grid
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('TABLE')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  tab === 'TABLE'
+                    ? 'bg-[#082B59] text-white shadow-xs'
+                    : 'text-[#5E6C84] hover:text-[#082B59]'
+                }`}
+              >
+                <TableProperties className="h-3.5 w-3.5" />
+                Room Table
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('OCCUPANCY')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  tab === 'OCCUPANCY'
+                    ? 'bg-[#082B59] text-white shadow-xs'
+                    : 'text-[#5E6C84] hover:text-[#082B59]'
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                Occupancy Dashboard
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('ALLOCATIONS')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  tab === 'ALLOCATIONS'
+                    ? 'bg-[#082B59] text-white shadow-xs'
+                    : 'text-[#5E6C84] hover:text-[#082B59]'
+                }`}
+              >
+                <BedDouble className="h-3.5 w-3.5" />
+                Allocations &amp; Transfers ({activeAllocations.length})
+              </button>
+              {provisionalPendingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTab('OFFLINE_QUEUE')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    tab === 'OFFLINE_QUEUE'
+                      ? 'bg-[#D97706] text-white shadow-xs'
+                      : 'bg-amber-100/70 text-amber-900 hover:bg-amber-100'
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  Provisional / Conflicts ({provisionalPendingCount})
+                </button>
+              )}
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {canAllocate && (
-            <>
-              <Button
-                variant="emerald"
-                size="sm"
-                onClick={() => setAllocateModalState({ open: true, room: null, bed: null })}
+            <div className="flex flex-wrap items-center gap-2">
+              {canAllocate && (
+                <>
+                  <Button
+                    variant="emerald"
+                    size="sm"
+                    onClick={() => setAllocateModalState({ open: true, room: null, bed: null })}
+                  >
+                    <BedDouble className="h-4 w-4" />
+                    Allocate Bed
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={activeAllocations.length === 0}
+                    onClick={() => setTransferOpen(true)}
+                  >
+                    <ArrowRightLeft className="h-4 w-4" />
+                    Change / Transfer Room
+                  </Button>
+                </>
+              )}
+              {canWriteRooms && (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => {
+                    setEditingRoom(null);
+                    setRoomFormOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Room
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Search & Filters for Grid and Table */}
+          {(tab === 'GRID' || tab === 'TABLE') && (
+            <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[#E5EAF2]">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E6C84]" />
+                <Input
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search room no, name, block..."
+                  className="pl-9"
+                />
+              </div>
+
+              <SelectField
+                value={buildingFilter}
+                onChange={(e) => {
+                  setBuildingFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="w-44"
+                aria-label="Filter building"
               >
-                <BedDouble className="h-4 w-4" />
-                Allocate Bed
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={activeAllocations.length === 0}
-                onClick={() => setTransferOpen(true)}
+                <option value="">All Buildings</option>
+                {(buildingsQuery.data?.items || []).map((b) => (
+                  <option key={b._id} value={b.name}>
+                    {b.name}
+                  </option>
+                ))}
+              </SelectField>
+
+              <SelectField
+                value={sharingFilter}
+                onChange={(e) => {
+                  setSharingFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="w-40"
+                aria-label="Filter sharing capacity"
               >
-                <ArrowRightLeft className="h-4 w-4" />
-                Transfer Bed
-              </Button>
-            </>
+                <option value="">All Sharing</option>
+                <option value="1">1-Sharing</option>
+                <option value="2">2-Sharing</option>
+                <option value="3">3-Sharing</option>
+                <option value="4">4-Sharing</option>
+              </SelectField>
+
+              <SelectField
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="w-40"
+                aria-label="Filter room status"
+              >
+                <option value="">All Statuses</option>
+                <option value="AVAILABLE">Available</option>
+                <option value="OCCUPIED">Occupied</option>
+                <option value="FULL">Full</option>
+                <option value="MAINTENANCE">Maintenance</option>
+                <option value="INACTIVE">Inactive</option>
+              </SelectField>
+            </div>
           )}
-          {canWriteRooms && (
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => {
-                setEditingRoom(null);
-                setRoomFormOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-              Add Room
-            </Button>
-          )}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Sync conflict callout if any */}
       {outboxConflicts.length > 0 && tab !== 'OFFLINE_QUEUE' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
             <span>
@@ -418,74 +490,6 @@ export const RoomsBedsPage: React.FC = () => {
           <Button size="sm" variant="outline" onClick={() => setTab('OFFLINE_QUEUE')}>
             Review Conflicts
           </Button>
-        </div>
-      )}
-
-      {/* Search & Filters for Grid and Table */}
-      {(tab === 'GRID' || tab === 'TABLE') && (
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search room no, name, block..."
-              className="pl-9"
-            />
-          </div>
-
-          <SelectField
-            value={buildingFilter}
-            onChange={(e) => {
-              setBuildingFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-44"
-            aria-label="Filter building"
-          >
-            <option value="">All Buildings</option>
-            {(buildingsQuery.data?.items || []).map((b) => (
-              <option key={b._id} value={b.name}>
-                {b.name}
-              </option>
-            ))}
-          </SelectField>
-
-          <SelectField
-            value={sharingFilter}
-            onChange={(e) => {
-              setSharingFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-40"
-            aria-label="Filter sharing capacity"
-          >
-            <option value="">All Sharing</option>
-            <option value="1">1-Sharing</option>
-            <option value="2">2-Sharing</option>
-            <option value="3">3-Sharing</option>
-            <option value="4">4-Sharing</option>
-          </SelectField>
-
-          <SelectField
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-40"
-            aria-label="Filter room status"
-          >
-            <option value="">All Statuses</option>
-            <option value="AVAILABLE">Available</option>
-            <option value="OCCUPIED">Occupied</option>
-            <option value="FULL">Full</option>
-            <option value="MAINTENANCE">Maintenance</option>
-            <option value="INACTIVE">Inactive</option>
-          </SelectField>
         </div>
       )}
 
@@ -560,9 +564,9 @@ export const RoomsBedsPage: React.FC = () => {
 
       {tab === 'ALLOCATIONS' && (
         <div className="space-y-6">
-          <Card>
+          <Card className="rounded-2xl border-[#E5EAF2] shadow-sm">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base text-[#0B1F3A]">
+              <CardTitle className="text-base text-[#082B59]">
                 Bed Allocations ({allAllocations.length})
               </CardTitle>
             </CardHeader>
@@ -581,7 +585,7 @@ export const RoomsBedsPage: React.FC = () => {
                 <TableBody>
                   {allAllocations.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-8 text-center text-slate-500">
+                      <TableCell colSpan={6} className="py-8 text-center text-[#5E6C84]">
                         No bed allocations recorded yet.
                       </TableCell>
                     </TableRow>
@@ -589,14 +593,14 @@ export const RoomsBedsPage: React.FC = () => {
                     allAllocations.map((a) => (
                       <TableRow key={a._id}>
                         <TableCell>
-                          <p className="font-medium text-slate-900">{a.residentId?.fullName}</p>
-                          <p className="font-mono text-[11px] text-slate-500">
+                          <p className="font-medium text-[#172B4D]">{a.residentId?.fullName}</p>
+                          <p className="font-mono text-[11px] text-[#5E6C84]">
                             {a.residentId?.residentCode}
                           </p>
                         </TableCell>
                         <TableCell className="font-mono">
                           {a.roomId?.building} · Room {a.roomId?.roomNumber} ·{' '}
-                          <strong className="text-[#0B1F3A]">{a.bedId?.bedCode}</strong>
+                          <strong className="text-[#082B59]">{a.bedId?.bedCode}</strong>
                         </TableCell>
                         <TableCell className="tabular-nums">{formatINR(a.monthlyRent)}</TableCell>
                         <TableCell className="tabular-nums">
@@ -606,10 +610,10 @@ export const RoomsBedsPage: React.FC = () => {
                           <span
                             className={`text-xs font-semibold ${
                               a.allocationStatus === 'ACTIVE'
-                                ? 'text-[#059669]'
+                                ? 'text-[#16A36A]'
                                 : a.allocationStatus === 'TRANSFERRED'
-                                ? 'text-[#0B1F3A]'
-                                : 'text-slate-500'
+                                ? 'text-[#1769D2]'
+                                : 'text-[#5E6C84]'
                             }`}
                           >
                             {a.allocationStatus}
@@ -634,9 +638,9 @@ export const RoomsBedsPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="rounded-2xl border-[#E5EAF2] shadow-sm">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base text-[#0B1F3A]">
+              <CardTitle className="text-base text-[#082B59]">
                 Bed Transfer History ({transfers.length})
               </CardTitle>
             </CardHeader>
@@ -654,20 +658,20 @@ export const RoomsBedsPage: React.FC = () => {
                 <TableBody>
                   {transfers.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="py-8 text-center text-slate-500">
+                      <TableCell colSpan={5} className="py-8 text-center text-[#5E6C84]">
                         No bed transfers recorded yet.
                       </TableCell>
                     </TableRow>
                   ) : (
                     transfers.map((t) => (
                       <TableRow key={t._id}>
-                        <TableCell className="font-medium text-slate-900">
+                        <TableCell className="font-medium text-[#172B4D]">
                           {t.residentId?.fullName} ({t.residentId?.residentCode})
                         </TableCell>
                         <TableCell className="font-mono">
                           Room {t.fromRoomId?.roomNumber} / {t.fromBedId?.bedCode}
                         </TableCell>
-                        <TableCell className="font-mono font-semibold text-[#059669]">
+                        <TableCell className="font-mono font-semibold text-[#16A36A]">
                           Room {t.toRoomId?.roomNumber} / {t.toBedId?.bedCode}
                         </TableCell>
                         <TableCell className="tabular-nums">
@@ -686,15 +690,15 @@ export const RoomsBedsPage: React.FC = () => {
 
       {tab === 'OFFLINE_QUEUE' && (
         <div className="space-y-4">
-          <Card>
+          <Card className="rounded-2xl border-[#E5EAF2] shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base text-[#0B1F3A]">
+              <CardTitle className="text-base text-[#082B59]">
                 Offline Provisional Bed Allocations &amp; Sync Conflicts
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {provisionalOutbox.length === 0 && outboxConflicts.length === 0 ? (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-[#5E6C84]">
                   No provisional allocations or sync conflicts pending.
                 </p>
               ) : (
@@ -702,14 +706,14 @@ export const RoomsBedsPage: React.FC = () => {
                   (item) => (
                     <div
                       key={item.id}
-                      className={`flex flex-col gap-2 rounded-md border p-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
+                      className={`flex flex-col gap-2 rounded-xl border p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between ${
                         item.status === 'PENDING'
                           ? 'border-amber-200 bg-amber-50/40'
-                          : 'border-red-200 bg-red-50/40'
+                          : 'border-rose-200 bg-rose-50/40'
                       }`}
                     >
                       <div>
-                        <p className="font-semibold text-[#0B1F3A]">
+                        <p className="font-semibold text-[#082B59]">
                           {item.entityType} ·{' '}
                           {item.status === 'PENDING'
                             ? 'Provisional (Pending Cloud Validation)'

@@ -171,6 +171,16 @@ export async function requireAuth(
       return;
     }
 
+    if (user.approvalStatus === 'PENDING_APPROVAL') {
+      res.status(403).json({ error: 'Account is pending administrator approval.' });
+      return;
+    }
+
+    if (user.approvalStatus === 'REJECTED') {
+      res.status(403).json({ error: 'Account registration was declined by administrator.' });
+      return;
+    }
+
     if (!device) {
       res.status(401).json({ error: 'Device trust revoked. Please re-authenticate.' });
       return;

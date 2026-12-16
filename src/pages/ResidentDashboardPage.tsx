@@ -2,10 +2,15 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   BedDouble,
   Bell,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
   CreditCard,
   FileLock2,
+  Receipt,
   ScrollText,
   ShieldCheck,
   Smartphone,
@@ -75,21 +80,23 @@ export const ResidentDashboardPage: React.FC = () => {
 
   if (summaryQuery.isError) {
     return (
-      <Card className="p-6 border-red-200 bg-red-50/40">
-        <h2 className="text-base font-semibold text-red-800">
-          Unable to load your resident dashboard
-        </h2>
-        <p className="mt-1 text-xs text-red-700">
-          {summaryQuery.error instanceof Error ? summaryQuery.error.message : 'Backend API error.'}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-4"
-          onClick={() => void summaryQuery.refetch()}
-        >
-          Retry
-        </Button>
+      <Card className="rounded-2xl border-rose-200 bg-rose-50/40 shadow-sm">
+        <CardContent className="p-6">
+          <h2 className="text-base font-semibold text-rose-800">
+            Unable to load your resident dashboard
+          </h2>
+          <p className="mt-1 text-xs text-rose-700">
+            {summaryQuery.error instanceof Error ? summaryQuery.error.message : 'Backend API error.'}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-4 whitespace-nowrap shrink-0"
+            onClick={() => void summaryQuery.refetch()}
+          >
+            Retry
+          </Button>
+        </CardContent>
       </Card>
     );
   }
@@ -107,63 +114,100 @@ export const ResidentDashboardPage: React.FC = () => {
   ];
   const todayKey = weekdayNames[new Date().getDay()];
   const todayMenu = (foodQuery.data?.items || []).find((m) => m.dayOfWeek === todayKey);
+  const pendingRentAmount = stats?.pendingRent ?? 0;
+  const openInvoices = summaryQuery.data?.upcomingRentReminders ?? [];
+  const residentInitials = (profile?.fullName || user?.fullName || user?.name || 'RS')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
 
   return (
     <div className="space-y-6">
-      <Card className="border-slate-200 bg-white">
-        <CardContent className="p-5">
+      {/* Resident Welcome & Quick Actions Header Card */}
+      <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm">
+        <CardContent className="p-5 sm:p-6">
           {summaryQuery.isLoading ? (
-            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-20 w-full rounded-xl" />
           ) : (
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-              <div>
-                <p className="text-xs font-mono text-slate-500">
-                  {profile?.residentCode || 'Resident Self-Service'}
-                  <span aria-hidden="true"> · </span>
-                  {user?.hostelName || 'Sri Srinivasa Boys Hostel'}
-                </p>
-                <h2 className="mt-0.5 text-xl font-semibold text-[#0B1F3A]">
-                  Welcome, {profile?.fullName || user?.fullName || user?.name}
-                </h2>
-                <p className="mt-1 text-xs text-slate-600">
-                  {profile?.roomId
-                    ? `Room ${profile.roomId.roomNumber} (${profile.roomId.building || 'Main Block'}) · Bed ${
-                        profile.bedId?.bedCode || '—'
-                      }`
-                    : 'Bed allocation pending at hostel office'}
-                  <span aria-hidden="true"> · </span>
-                  Stay Status:{' '}
-                  <span className="font-semibold text-[#059669]">
-                    {profile?.status || 'ACTIVE'}
-                  </span>
-                </p>
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#082B59] text-sm font-bold tracking-wide text-white shadow-xs">
+                  {residentInitials || 'RS'}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5E6C84]">
+                    <span className="font-mono font-semibold text-[#1769D2]">
+                      {profile?.residentCode || 'Resident Portal'}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{user?.hostelName || 'Sri Srinivasa Boys Hostel'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      className={`font-semibold ${
+                        profile?.status === 'ACTIVE' || !profile?.status
+                          ? 'text-[#16A36A]'
+                          : 'text-amber-700'
+                      }`}
+                    >
+                      {profile?.status || 'ACTIVE'}
+                    </span>
+                  </div>
+                  <h2 className="mt-1 text-xl font-bold tracking-tight text-[#082B59]">
+                    Welcome back, {profile?.fullName || user?.fullName || user?.name}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#5E6C84]">
+                    {profile?.roomId
+                      ? `Room ${profile.roomId.roomNumber} (${profile.roomId.building || 'Main Block'}) · Bed ${
+                          profile.bedId?.bedCode || '—'
+                        }`
+                      : 'Bed allocation pending at hostel office'}
+                  </p>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2 shrink-0">
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <Button
                   asChild
                   size="sm"
-                  className="bg-[#5F259F] text-white hover:bg-[#4B1D7E] whitespace-nowrap shrink-0"
+                  className="min-h-[44px] sm:min-h-[36px] bg-[#1769D2] text-white hover:bg-[#1254AA] whitespace-nowrap shrink-0"
                 >
                   <Link to="/payments?gateway=phonepe">
-                    <Smartphone className="h-3.5 w-3.5" />
+                    <Smartphone className="h-4 w-4" />
                     Pay via PhonePe
                   </Link>
                 </Button>
-                <Button asChild variant="emerald" size="sm" className="whitespace-nowrap shrink-0">
+                <Button
+                  asChild
+                  variant="emerald"
+                  size="sm"
+                  className="min-h-[44px] sm:min-h-[36px] whitespace-nowrap shrink-0"
+                >
                   <Link to="/payments">
-                    <CreditCard className="h-3.5 w-3.5" />
+                    <CreditCard className="h-4 w-4" />
                     Pay / Submit Rent
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-[44px] sm:min-h-[36px] border-[#E5EAF2] text-[#172B4D] hover:bg-[#F5F7FB] whitespace-nowrap shrink-0"
+                >
                   <Link to="/residents">
-                    <FileLock2 className="h-3.5 w-3.5" />
+                    <FileLock2 className="h-4 w-4 text-[#082B59]" />
                     My Profile &amp; KYC
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-[44px] sm:min-h-[36px] border-[#E5EAF2] text-[#172B4D] hover:bg-[#F5F7FB] whitespace-nowrap shrink-0"
+                >
                   <Link to="/maintenance">
-                    <Wrench className="h-3.5 w-3.5" />
+                    <Wrench className="h-4 w-4 text-[#1769D2]" />
                     Raise Complaint
                   </Link>
                 </Button>
@@ -173,94 +217,111 @@ export const ResidentDashboardPage: React.FC = () => {
         </CardContent>
       </Card>
 
+      {/* Top 4 Resident Metrics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Assigned Room &amp; Bed</span>
-              <BedDouble className="h-4 w-4 text-[#0B1F3A]" />
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5E6C84]">Assigned Room &amp; Bed</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F5F7FB] text-[#082B59]">
+                <BedDouble className="h-4 w-4" />
+              </span>
             </div>
             {summaryQuery.isLoading ? (
-              <Skeleton className="mt-2 h-7 w-28" />
+              <Skeleton className="mt-3 h-7 w-28" />
             ) : (
               <>
-                <div className="mt-1.5 text-lg font-bold font-mono text-[#0B1F3A]">
+                <div className="mt-2 text-lg font-bold font-mono tabular-nums text-[#082B59]">
                   {profile?.roomId
                     ? `${profile.roomId.roomNumber} / ${profile.bedId?.bedCode || '—'}`
                     : 'Unassigned'}
                 </div>
-                {profile?.roomId && (
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    {profile.roomId.sharingType || 1}-Sharing
-                    {profile.roomId.ac ? ' · AC' : ' · Non-AC'}
-                    {profile.roomId.attachedBathroom ? ' · Attached Bath' : ''}
-                  </p>
-                )}
+                <p className="mt-1 text-xs text-[#5E6C84]">
+                  {profile?.roomId
+                    ? `${profile.roomId.sharingType || 1}-Sharing${profile.roomId.ac ? ' · AC' : ' · Non-AC'}${
+                        profile.roomId.attachedBathroom ? ' · Attached Bath' : ''
+                      }`
+                    : 'Allocation handled at office'}
+                </p>
               </>
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Monthly Rent</span>
-              <CreditCard className="h-4 w-4 text-[#0B1F3A]" />
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5E6C84]">Monthly Rent</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F5F7FB] text-[#1769D2]">
+                <CreditCard className="h-4 w-4" />
+              </span>
             </div>
             {summaryQuery.isLoading ? (
-              <Skeleton className="mt-2 h-7 w-24" />
+              <Skeleton className="mt-3 h-7 w-24" />
             ) : (
               <>
-                <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#0B1F3A]">
+                <div className="mt-2 text-2xl font-bold tabular-nums text-[#082B59]">
                   {formatINR(stats?.monthlyRentCollection ?? profile?.monthlyRent ?? 0)}
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-                  Deposit: {formatINR(profile?.securityDeposit ?? 0)}
+                <p className="mt-1 text-xs text-[#5E6C84] tabular-nums">
+                  Security Deposit: {formatINR(profile?.securityDeposit ?? 0)}
                 </p>
               </>
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Pending Rent Dues</span>
-              <CreditCard className="h-4 w-4 text-amber-600" />
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5E6C84]">Pending Rent Dues</span>
+              <span
+                className={`flex h-8 w-8 items-center justify-center rounded-lg bg-[#F5F7FB] ${
+                  pendingRentAmount > 0 ? 'text-amber-700' : 'text-[#16A36A]'
+                }`}
+              >
+                {pendingRentAmount > 0 ? (
+                  <Clock className="h-4 w-4" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" />
+                )}
+              </span>
             </div>
             {summaryQuery.isLoading ? (
-              <Skeleton className="mt-2 h-7 w-24" />
+              <Skeleton className="mt-3 h-7 w-24" />
             ) : (
               <>
                 <div
-                  className={`mt-1.5 text-2xl font-bold tabular-nums ${
-                    (stats?.pendingRent ?? 0) > 0 ? 'text-amber-700' : 'text-[#059669]'
+                  className={`mt-2 text-2xl font-bold tabular-nums ${
+                    pendingRentAmount > 0 ? 'text-amber-700' : 'text-[#16A36A]'
                   }`}
                 >
-                  {formatINR(stats?.pendingRent ?? 0)}
+                  {formatINR(pendingRentAmount)}
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
-                  Total Verified Paid: {formatINR(stats?.totalIncome ?? 0)}
+                <p className="mt-1 text-xs text-[#5E6C84] tabular-nums">
+                  Verified Paid: {formatINR(stats?.totalIncome ?? 0)}
                 </p>
               </>
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>KYC Verification</span>
-              <ShieldCheck className="h-4 w-4 text-[#059669]" />
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5E6C84]">KYC Verification</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F5F7FB] text-[#16A36A]">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
             </div>
             {summaryQuery.isLoading ? (
-              <Skeleton className="mt-2 h-7 w-24" />
+              <Skeleton className="mt-3 h-7 w-24" />
             ) : (
               <>
                 <div
-                  className={`mt-1.5 text-lg font-bold ${
+                  className={`mt-2 text-lg font-bold ${
                     profile?.kycStatus === 'VERIFIED'
-                      ? 'text-[#059669]'
+                      ? 'text-[#16A36A]'
                       : profile?.kycStatus === 'REJECTED'
                       ? 'text-rose-600'
                       : 'text-amber-700'
@@ -268,7 +329,8 @@ export const ResidentDashboardPage: React.FC = () => {
                 >
                   {profile?.kycStatus || 'PENDING'}
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                <p className="mt-1 text-xs text-[#5E6C84] tabular-nums flex items-center gap-1.5">
+                  <CalendarDays className="h-3.5 w-3.5 text-[#5E6C84]" />
                   Joined: {profile?.joiningDate ? formatDateShort(profile.joiningDate) : '—'}
                 </p>
               </>
@@ -277,55 +339,142 @@ export const ResidentDashboardPage: React.FC = () => {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+      {/* Open Rent Invoices Banner (shown only when unpaid invoices exist) */}
+      {openInvoices.length > 0 && (
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm overflow-hidden">
+          <CardHeader className="flex flex-col gap-3 border-b border-[#E5EAF2] bg-[#F5F7FB]/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle>My Recent Rent Payments</CardTitle>
-              <CardDescription>Submitted &amp; verified payment receipts</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-[#082B59]">
+                <Receipt className="h-4 w-4 text-[#1769D2]" />
+                Open Rent Invoices ({openInvoices.length})
+              </CardTitle>
+              <CardDescription className="text-xs text-[#5E6C84]">
+                Pending monthly rent balances ready for online UPI or receipt submission
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                asChild
+                size="sm"
+                className="min-h-[44px] sm:min-h-[36px] bg-[#1769D2] text-white hover:bg-[#1254AA] whitespace-nowrap shrink-0"
+              >
+                <Link to="/payments?gateway=phonepe">
+                  <Smartphone className="h-3.5 w-3.5" />
+                  Pay via PhonePe
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="emerald"
+                size="sm"
+                className="min-h-[44px] sm:min-h-[36px] whitespace-nowrap shrink-0"
+              >
+                <Link to="/payments">
+                  Pay Due Rent
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0 overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-[#E5EAF2] bg-[#F5F7FB]/50">
+                  <TableHead className="text-[#5E6C84]">Billing Month</TableHead>
+                  <TableHead className="text-[#5E6C84]">Balance Due</TableHead>
+                  <TableHead className="text-[#5E6C84]">Due Date</TableHead>
+                  <TableHead className="text-[#5E6C84]">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {openInvoices.map((inv) => (
+                  <TableRow key={inv._id} className="border-[#E5EAF2]">
+                    <TableCell className="font-mono font-semibold tabular-nums text-[#082B59]">
+                      {inv.billingMonth}
+                    </TableCell>
+                    <TableCell className="tabular-nums font-bold text-[#172B4D]">
+                      {formatINR(inv.balanceDue)}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-[#5E6C84]">
+                      {formatDateShort(inv.dueDate)}
+                    </TableCell>
+                    <TableCell className="text-amber-700 font-semibold">{inv.status}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Rent Payments & Today's Mess Menu */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm overflow-hidden">
+          <CardHeader className="flex flex-col gap-3 border-b border-[#E5EAF2] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base font-bold text-[#082B59]">
+                My Recent Rent Payments
+              </CardTitle>
+              <CardDescription className="text-xs text-[#5E6C84]">
+                Submitted &amp; verified payment receipts
+              </CardDescription>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="border-[#E5EAF2] text-[#172B4D] hover:bg-[#F5F7FB] whitespace-nowrap shrink-0"
+              >
                 <Link to="/payment-settings">
-                  <WalletCards className="h-3.5 w-3.5" />
+                  <WalletCards className="h-3.5 w-3.5 text-[#1769D2]" />
                   UPI &amp; Bank
                 </Link>
               </Button>
-              <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="border-[#E5EAF2] text-[#082B59] hover:bg-[#F5F7FB] whitespace-nowrap shrink-0"
+              >
                 <Link to="/payments">View All</Link>
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="p-0 overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Mode</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
+                <TableRow className="border-[#E5EAF2] bg-[#F5F7FB]/50">
+                  <TableHead className="text-[#5E6C84]">Date</TableHead>
+                  <TableHead className="text-[#5E6C84]">Mode</TableHead>
+                  <TableHead className="text-[#5E6C84]">Amount</TableHead>
+                  <TableHead className="text-[#5E6C84]">Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {(summaryQuery.data?.recentPayments.length ?? 0) === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                    <TableCell colSpan={4} className="text-center py-8 text-xs text-[#5E6C84]">
                       No rent payments submitted yet.
                     </TableCell>
                   </TableRow>
                 ) : (
                   summaryQuery.data?.recentPayments.map((pay) => (
-                    <TableRow key={pay._id}>
-                      <TableCell className="tabular-nums">{formatDateShort(pay.paymentDate)}</TableCell>
-                      <TableCell>{pay.mode}</TableCell>
-                      <TableCell className="tabular-nums font-medium">{formatINR(pay.amount)}</TableCell>
+                    <TableRow key={pay._id} className="border-[#E5EAF2]">
+                      <TableCell className="tabular-nums text-[#5E6C84]">
+                        {formatDateShort(pay.paymentDate)}
+                      </TableCell>
+                      <TableCell className="font-medium text-[#172B4D]">{pay.mode}</TableCell>
+                      <TableCell className="tabular-nums font-semibold text-[#082B59]">
+                        {formatINR(pay.amount)}
+                      </TableCell>
                       <TableCell
                         className={
                           pay.verificationStatus === 'VERIFIED_APPROVED'
-                            ? 'text-[#059669] font-medium'
+                            ? 'text-[#16A36A] font-semibold'
                             : pay.verificationStatus === 'REJECTED'
-                            ? 'text-rose-600 font-medium'
-                            : 'text-amber-700 font-medium'
+                            ? 'text-rose-600 font-semibold'
+                            : 'text-amber-700 font-semibold'
                         }
                       >
                         {pay.verificationStatus.replaceAll('_', ' ')}
@@ -338,50 +487,62 @@ export const ResidentDashboardPage: React.FC = () => {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm flex flex-col">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-[#E5EAF2] px-5 py-4">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                <Utensils className="h-4 w-4 text-[#059669]" />
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-[#082B59]">
+                <Utensils className="h-4 w-4 text-[#16A36A]" />
                 Today&apos;s Mess Menu ({todayKey})
               </CardTitle>
-              <CardDescription>Daily hostel dining schedule</CardDescription>
+              <CardDescription className="text-xs text-[#5E6C84]">
+                Daily hostel dining schedule
+              </CardDescription>
             </div>
-            <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="border-[#E5EAF2] text-[#082B59] hover:bg-[#F5F7FB] whitespace-nowrap shrink-0"
+            >
               <Link to="/food-management">Full Week</Link>
             </Button>
           </CardHeader>
-          <CardContent className="space-y-2.5 text-xs">
+          <CardContent className="p-5 flex-1 flex flex-col justify-between space-y-4 text-xs">
             {foodQuery.isLoading ? (
-              <Skeleton className="h-28 w-full" />
+              <Skeleton className="h-32 w-full rounded-xl" />
             ) : !todayMenu ? (
-              <p className="py-6 text-center text-slate-500">
+              <p className="py-8 text-center text-[#5E6C84]">
                 Today&apos;s mess menu has not been published yet.
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="rounded border border-slate-200 p-2.5">
-                  <span className="font-semibold text-[#0B1F3A]">Breakfast</span>
-                  <p className="mt-1 text-slate-600">{todayMenu.breakfast || '—'}</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB]/60 p-3.5">
+                  <span className="font-bold text-[#082B59]">Breakfast</span>
+                  <p className="mt-1 leading-relaxed text-[#5E6C84]">{todayMenu.breakfast || '—'}</p>
                 </div>
-                <div className="rounded border border-slate-200 p-2.5">
-                  <span className="font-semibold text-[#0B1F3A]">Lunch</span>
-                  <p className="mt-1 text-slate-600">{todayMenu.lunch || '—'}</p>
+                <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB]/60 p-3.5">
+                  <span className="font-bold text-[#082B59]">Lunch</span>
+                  <p className="mt-1 leading-relaxed text-[#5E6C84]">{todayMenu.lunch || '—'}</p>
                 </div>
-                <div className="rounded border border-slate-200 p-2.5">
-                  <span className="font-semibold text-[#0B1F3A]">Evening Snacks</span>
-                  <p className="mt-1 text-slate-600">{todayMenu.snacks || '—'}</p>
+                <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB]/60 p-3.5">
+                  <span className="font-bold text-[#082B59]">Evening Snacks</span>
+                  <p className="mt-1 leading-relaxed text-[#5E6C84]">{todayMenu.snacks || '—'}</p>
                 </div>
-                <div className="rounded border border-slate-200 p-2.5">
-                  <span className="font-semibold text-[#0B1F3A]">Dinner</span>
-                  <p className="mt-1 text-slate-600">{todayMenu.dinner || '—'}</p>
+                <div className="rounded-xl border border-[#E5EAF2] bg-[#F5F7FB]/60 p-3.5">
+                  <span className="font-bold text-[#082B59]">Dinner</span>
+                  <p className="mt-1 leading-relaxed text-[#5E6C84]">{todayMenu.dinner || '—'}</p>
                 </div>
               </div>
             )}
-            <div className="pt-2 flex justify-end">
-              <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+            <div className="pt-1 flex justify-end">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="border-[#E5EAF2] text-[#172B4D] hover:bg-[#F5F7FB] whitespace-nowrap shrink-0"
+              >
                 <Link to="/hostel-policies">
-                  <ScrollText className="h-3.5 w-3.5" />
+                  <ScrollText className="h-3.5 w-3.5 text-[#1769D2]" />
                   Hostel Rules &amp; Timings
                 </Link>
               </Button>
@@ -390,51 +551,65 @@ export const ResidentDashboardPage: React.FC = () => {
         </Card>
       </div>
 
+      {/* Maintenance Complaints & Hostel Notices */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-[#E5EAF2] px-5 py-4">
             <div>
-              <CardTitle>My Complaints &amp; Maintenance</CardTitle>
-              <CardDescription>Recent room repair requests raised by you</CardDescription>
+              <CardTitle className="text-base font-bold text-[#082B59]">
+                My Complaints &amp; Maintenance
+              </CardTitle>
+              <CardDescription className="text-xs text-[#5E6C84]">
+                Recent room repair requests raised by you
+              </CardDescription>
             </div>
-            <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="border-[#E5EAF2] text-[#082B59] hover:bg-[#F5F7FB] whitespace-nowrap shrink-0"
+            >
               <Link to="/maintenance">Manage Requests</Link>
             </Button>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="p-0 overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Issue</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Reported</TableHead>
-                  <TableHead>Status</TableHead>
+                <TableRow className="border-[#E5EAF2] bg-[#F5F7FB]/50">
+                  <TableHead className="text-[#5E6C84]">Issue</TableHead>
+                  <TableHead className="text-[#5E6C84]">Category</TableHead>
+                  <TableHead className="text-[#5E6C84]">Reported</TableHead>
+                  <TableHead className="text-[#5E6C84]">Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {maintQuery.isLoading ? (
                   <TableRow>
                     <TableCell colSpan={4} className="p-4">
-                      <Skeleton className="h-16 w-full" />
+                      <Skeleton className="h-16 w-full rounded-xl" />
                     </TableCell>
                   </TableRow>
                 ) : (maintQuery.data?.items.length ?? 0) === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                    <TableCell colSpan={4} className="text-center py-8 text-xs text-[#5E6C84]">
                       No maintenance complaints raised.
                     </TableCell>
                   </TableRow>
                 ) : (
                   maintQuery.data?.items.map((ticket) => (
-                    <TableRow key={ticket._id}>
-                      <TableCell className="font-medium text-[#0B1F3A]">{ticket.title}</TableCell>
-                      <TableCell>{ticket.category}</TableCell>
-                      <TableCell className="tabular-nums">{formatDateShort(ticket.reportedAt)}</TableCell>
+                    <TableRow key={ticket._id} className="border-[#E5EAF2]">
+                      <TableCell className="font-semibold text-[#082B59]">{ticket.title}</TableCell>
+                      <TableCell className="text-[#5E6C84]">{ticket.category}</TableCell>
+                      <TableCell className="tabular-nums text-[#5E6C84]">
+                        {formatDateShort(ticket.reportedAt)}
+                      </TableCell>
                       <TableCell
                         className={
                           ticket.status === 'RESOLVED'
-                            ? 'text-[#059669] font-medium'
-                            : 'text-amber-700 font-medium'
+                            ? 'text-[#16A36A] font-semibold'
+                            : ticket.status === 'IN_PROGRESS'
+                            ? 'text-[#1769D2] font-semibold'
+                            : 'text-amber-700 font-semibold'
                         }
                       >
                         {ticket.status.replaceAll('_', ' ')}
@@ -447,92 +622,51 @@ export const ResidentDashboardPage: React.FC = () => {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="rounded-2xl border-[#E5EAF2] bg-white shadow-sm overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-[#E5EAF2] px-5 py-4">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-[#0B1F3A]" />
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-[#082B59]">
+                <Bell className="h-4 w-4 text-[#1769D2]" />
                 Hostel Notices &amp; Updates
               </CardTitle>
-              <CardDescription>Updates relevant to your stay &amp; requests</CardDescription>
+              <CardDescription className="text-xs text-[#5E6C84]">
+                Updates relevant to your stay &amp; requests
+              </CardDescription>
             </div>
-            <Button asChild variant="outline" size="sm" className="whitespace-nowrap shrink-0">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="border-[#E5EAF2] text-[#082B59] hover:bg-[#F5F7FB] whitespace-nowrap shrink-0"
+            >
               <Link to="/notifications">All Notices</Link>
             </Button>
           </CardHeader>
-          <CardContent className="divide-y divide-slate-200 px-5 py-0">
+          <CardContent className="divide-y divide-[#E5EAF2] px-5 py-0">
             {notifQuery.isLoading ? (
               <div className="py-4">
-                <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-20 w-full rounded-xl" />
               </div>
             ) : (notifQuery.data?.items.length ?? 0) === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-500">
+              <p className="py-8 text-center text-xs text-[#5E6C84]">
                 No notices or announcements right now.
               </p>
             ) : (
               notifQuery.data?.items.slice(0, 4).map((note) => (
-                <div key={note._id} className="py-3">
+                <div key={note._id} className="py-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#0B1F3A]">{note.title}</span>
-                    <span className="text-[11px] tabular-nums text-slate-500 whitespace-nowrap">
+                    <span className="text-xs font-semibold text-[#082B59]">{note.title}</span>
+                    <span className="text-[11px] tabular-nums text-[#5E6C84] whitespace-nowrap">
                       {formatDateShort(note.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">{note.message}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5E6C84]">{note.message}</p>
                 </div>
               ))
             )}
           </CardContent>
         </Card>
       </div>
-
-      {(summaryQuery.data?.upcomingRentReminders.length ?? 0) > 0 && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>My Open Rent Invoices</CardTitle>
-              <CardDescription>Pending monthly rent balances</CardDescription>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                asChild
-                size="sm"
-                className="bg-[#5F259F] text-white hover:bg-[#4B1D7E] whitespace-nowrap shrink-0"
-              >
-                <Link to="/payments?gateway=phonepe">
-                  <Smartphone className="h-3.5 w-3.5" />
-                  Pay via PhonePe
-                </Link>
-              </Button>
-              <Button asChild variant="emerald" size="sm" className="whitespace-nowrap shrink-0">
-                <Link to="/payments">Pay Due Rent</Link>
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Billing Month</TableHead>
-                  <TableHead>Balance Due</TableHead>
-                  <TableHead>Due Date</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {summaryQuery.data?.upcomingRentReminders.map((inv) => (
-                  <TableRow key={inv._id}>
-                    <TableCell className="font-mono tabular-nums">{inv.billingMonth}</TableCell>
-                    <TableCell className="tabular-nums font-semibold">{formatINR(inv.balanceDue)}</TableCell>
-                    <TableCell className="tabular-nums">{formatDateShort(inv.dueDate)}</TableCell>
-                    <TableCell className="text-amber-700 font-medium">{inv.status}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 };

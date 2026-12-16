@@ -6,15 +6,18 @@ import {
   AuditLog,
   Bed,
   Device,
+  Expense,
   FoodMenu,
   Hostel,
   Maintenance,
   Notification,
   ProtectedDocument,
+  RentInvoice,
   Resident,
   Room,
   Staff,
   SyncEvent,
+  User,
   Visitor,
 } from '../models/index.ts';
 import { runInTransaction } from '../db/connection.ts';
@@ -42,6 +45,21 @@ const CreateStaffSchema = z.object({
   roleTitle: z.string().trim().min(2).max(80),
   mobile: z.string().trim().regex(/^[6-9]\d{9}$/),
   monthlySalary: z.number().min(0),
+});
+
+const UpdateStaffSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  roleTitle: z.string().trim().min(2).max(80).optional(),
+  mobile: z.string().trim().regex(/^[6-9]\d{9}$/).optional(),
+  monthlySalary: z.number().min(0).optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+});
+
+const BroadcastNotificationSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  message: z.string().trim().min(3).max(500),
+  category: z.enum(['RENT_REMINDER', 'PAYMENT', 'MAINTENANCE', 'SYSTEM']).default('SYSTEM'),
+  recipientResidentId: z.string().optional(),
 });
 
 const MarkAttendanceSchema = z.object({
@@ -158,6 +176,41 @@ router.post(
       res.status(201).json({ staff });
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Staff creation failed.' });
+    }
+  }
+);
+
+router.patch(
+  '/staff/:id',
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER'),
+  requirePermissions('staff:write'),
+  validateBody(UpdateStaffSchema),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const payload = req.body as z.infer<typeof UpdateStaffSchema>;
+      const staff = await Staff.findOneAndUpdate(
+        { _id: req.params.id, hostelId: req.scopedHostelId },
+        { $set: payload },
+        { new: true, runValidators: true }
+      );
+      if (!staff) {
+        res.status(404).json({ error: 'Staff member not found.' });
+        return;
+      }
+      await recordAuditLog({
+        organizationId: req.auth!.organizationId,
+        hostelId: req.scopedHostelId!,
+        actorId: req.auth!.userId,
+        actorRole: req.auth!.roleName,
+        action: 'UPDATE_STAFF',
+        entityType: 'Staff',
+        entityId: String(staff._id),
+        details: payload,
+        ipAddress: req.ip || '',
+      });
+      res.json({ staff });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Staff update failed.' });
     }
   }
 );
@@ -341,7 +394,11 @@ router.get('/visitors', async (req: AuthenticatedRequest, res) => {
         .sort({ checkInAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate('residentId', 'fullName residentCode')
+        .populate({
+          path: 'residentId',
+          select: 'fullName residentCode roomId',
+          populate: { path: 'roomId', select: 'roomNumber' },
+        })
         .lean(),
       Visitor.countDocuments(filter),
     ]);
@@ -446,7 +503,7 @@ router.get('/notifications', async (req: AuthenticatedRequest, res) => {
     if (req.auth!.roleName === 'RESIDENT') {
       filter.$or = [
         { recipientUserId: req.auth!.userId },
-        { recipientUserId: null, category: { $in: ['MAINTENANCE', 'SYSTEM'] } },
+        { recipientUserId: null, category: { $in: ['MAINTENANCE', 'SYSTEM', 'RENT_REMINDER'] } },
       ];
     }
     const items = await Notification.find(filter)
@@ -458,6 +515,151 @@ router.get('/notifications', async (req: AuthenticatedRequest, res) => {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load notifications.' });
   }
 });
+
+router.post(
+  '/notifications/broadcast',
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'HOSTEL_MANAGER', 'WARDEN', 'ACCOUNTANT'),
+  validateBody(BroadcastNotificationSchema),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const payload = req.body as z.infer<typeof BroadcastNotificationSchema>;
+      const hostelId = req.scopedHostelId!;
+      const organizationId = req.auth!.organizationId;
+      let recipientUserId: string | null = null;
+
+      if (payload.recipientResidentId) {
+        const resDoc = await Resident.findOne({ _id: payload.recipientResidentId, hostelId })
+          .select('mobile email')
+          .lean();
+        if (!resDoc) {
+          res.status(404).json({ error: 'Target resident not found.' });
+          return;
+        }
+        const clauses: Array<Record<string, unknown>> = [];
+        if (resDoc.mobile) clauses.push({ phone: resDoc.mobile });
+        if (resDoc.email) clauses.push({ email: String(resDoc.email).toLowerCase() });
+        if (clauses.length > 0) {
+          const user = await User.findOne({
+            organizationId,
+            role: 'RESIDENT',
+            isActive: true,
+            $or: clauses,
+          })
+            .select('_id')
+            .lean();
+          if (user?._id) recipientUserId = String(user._id);
+        }
+      }
+
+      const notification = await Notification.create({
+        organizationId,
+        hostelId,
+        recipientUserId,
+        title: payload.title,
+        message: payload.message,
+        category: payload.category,
+      });
+
+      await recordAuditLog({
+        organizationId,
+        hostelId,
+        actorId: req.auth!.userId,
+        actorRole: req.auth!.roleName,
+        action: 'BROADCAST_NOTIFICATION',
+        entityType: 'Notification',
+        entityId: String(notification._id),
+        details: { category: payload.category, targeted: Boolean(payload.recipientResidentId) },
+        ipAddress: req.ip || '',
+      });
+
+      res.status(201).json({ notification });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Failed to send notification.' });
+    }
+  }
+);
+
+router.post(
+  '/notifications/send-rent-reminders',
+  requireRoles('SUPER_ADMIN', 'HOSTEL_OWNER', 'HOSTEL_ADMIN', 'ACCOUNTANT'),
+  requirePermissions('payments:approve'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const hostelId = req.scopedHostelId!;
+      const organizationId = req.auth!.organizationId;
+      const openInvoices = await RentInvoice.find({
+        hostelId,
+        status: { $in: ['UNPAID', 'PARTIAL', 'OVERDUE'] },
+        balanceDue: { $gt: 0 },
+      })
+        .populate('residentId', 'fullName mobile email')
+        .lean();
+
+      let sentCount = 0;
+      let linkedPortalCount = 0;
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+      for (const inv of openInvoices) {
+        const resident = inv.residentId as { fullName?: string; mobile?: string; email?: string } | null;
+        if (!resident) continue;
+        const clauses: Array<Record<string, unknown>> = [];
+        if (resident.mobile) clauses.push({ phone: resident.mobile });
+        if (resident.email) clauses.push({ email: String(resident.email).toLowerCase() });
+        if (clauses.length === 0) continue;
+
+        const portalUser = await User.findOne({
+          organizationId,
+          role: 'RESIDENT',
+          isActive: true,
+          $or: clauses,
+        })
+          .select('_id')
+          .lean();
+
+        if (!portalUser?._id) continue;
+        linkedPortalCount += 1;
+
+        const recentDup = await Notification.findOne({
+          hostelId,
+          recipientUserId: portalUser._id,
+          category: 'RENT_REMINDER',
+          createdAt: { $gte: since },
+        }).lean();
+        if (recentDup) continue;
+
+        await Notification.create({
+          organizationId,
+          hostelId,
+          recipientUserId: portalUser._id,
+          title: `Rent Due Reminder · ${inv.billingMonth}`,
+          message: `Dear ${resident.fullName || 'Resident'}, your invoice ${inv.invoiceNumber} has an outstanding balance of INR ${Number(inv.balanceDue).toLocaleString('en-IN')}. Please pay via PhonePe / UPI.`,
+          category: 'RENT_REMINDER',
+        });
+        sentCount += 1;
+      }
+
+      await recordAuditLog({
+        organizationId,
+        hostelId,
+        actorId: req.auth!.userId,
+        actorRole: req.auth!.roleName,
+        action: 'SEND_RENT_REMINDERS',
+        entityType: 'Notification',
+        entityId: hostelId,
+        details: { sentCount, totalOpenInvoices: openInvoices.length, linkedPortalCount },
+        ipAddress: req.ip || '',
+      });
+
+      res.json({
+        sentCount,
+        totalOpenInvoices: openInvoices.length,
+        linkedPortalCount,
+      });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to send rent reminders.' });
+    }
+  }
+);
 
 router.post('/notifications/mark-read', async (req: AuthenticatedRequest, res) => {
   try {
@@ -1020,6 +1222,114 @@ router.post(
               idempotencyKey: op.idempotencyKey,
               entityType: op.entityType,
               entityId: String(createdResident._id),
+              operation: op.operation,
+              status: 'APPLIED',
+            });
+            results.push({ idempotencyKey: op.idempotencyKey, status: 'APPLIED' });
+          } else if (op.entityType === 'EXPENSE') {
+            const canExp =
+              req.auth!.roleName === 'SUPER_ADMIN' || req.auth!.permissions.includes('expenses:write');
+            if (!canExp) {
+              throw new Error('Role does not have permission to record expenses.');
+            }
+            const expSchema = z.object({
+              category: z.enum([
+                'GROCERIES',
+                'ELECTRICITY',
+                'WATER',
+                'MAINTENANCE',
+                'SALARY',
+                'INTERNET',
+                'RENT',
+                'OTHER',
+              ]),
+              description: z.string().trim().min(2).max(300),
+              amount: z.number().min(1),
+              expenseDate: z.string().optional(),
+              paymentMode: z.enum(['CASH', 'UPI', 'BANK_TRANSFER']).default('UPI'),
+              vendorName: z.string().max(120).optional(),
+              receiptRef: z.string().max(120).optional(),
+            });
+            const parsedExp = expSchema.safeParse(op.payload);
+            if (!parsedExp.success) throw new Error('Invalid offline expense payload.');
+            const createdExp = await Expense.create({
+              organizationId,
+              hostelId,
+              category: parsedExp.data.category,
+              description: parsedExp.data.description,
+              amount: parsedExp.data.amount,
+              expenseDate: parsedExp.data.expenseDate
+                ? new Date(parsedExp.data.expenseDate)
+                : new Date(),
+              paymentMode: parsedExp.data.paymentMode,
+              vendorName: parsedExp.data.vendorName ?? '',
+              receiptRef: parsedExp.data.receiptRef ?? '',
+              recordedBy: req.auth!.userId,
+            });
+            await SyncEvent.create({
+              organizationId,
+              hostelId,
+              deviceId: device.deviceId,
+              idempotencyKey: op.idempotencyKey,
+              entityType: op.entityType,
+              entityId: String(createdExp._id),
+              operation: op.operation,
+              status: 'APPLIED',
+            });
+            results.push({ idempotencyKey: op.idempotencyKey, status: 'APPLIED' });
+          } else if (op.entityType === 'ATTENDANCE') {
+            const canAtt =
+              req.auth!.roleName === 'SUPER_ADMIN' || req.auth!.permissions.includes('attendance:write');
+            if (!canAtt) {
+              throw new Error('Role does not have permission to mark staff attendance.');
+            }
+            const parsedAtt = MarkAttendanceSchema.safeParse(op.payload);
+            if (!parsedAtt.success) throw new Error('Invalid offline attendance payload.');
+            const staffDoc = await Staff.findOne({ _id: parsedAtt.data.staffId, hostelId }).lean();
+            if (!staffDoc) throw new Error('Target staff member not found in this hostel.');
+
+            const existingAtt = await Attendance.findOne({
+              hostelId,
+              staffId: parsedAtt.data.staffId,
+              date: parsedAtt.data.date,
+            }).lean();
+            if (existingAtt && op.operation === 'CREATE') {
+              const reason = `Attendance for ${staffDoc.fullName} on ${parsedAtt.data.date} already exists in cloud (${existingAtt.status}). Newer cloud state preserved.`;
+              await SyncEvent.create({
+                organizationId,
+                hostelId,
+                deviceId: device.deviceId,
+                idempotencyKey: op.idempotencyKey,
+                entityType: op.entityType,
+                entityId: String(existingAtt._id),
+                operation: op.operation,
+                status: 'CONFLICT',
+                conflictReason: reason,
+              });
+              results.push({ idempotencyKey: op.idempotencyKey, status: 'CONFLICT', message: reason });
+              continue;
+            }
+            const attRecord = await Attendance.findOneAndUpdate(
+              { hostelId, staffId: parsedAtt.data.staffId, date: parsedAtt.data.date },
+              {
+                $set: {
+                  organizationId,
+                  hostelId,
+                  status: parsedAtt.data.status,
+                  checkInTime: parsedAtt.data.checkInTime ?? '',
+                  checkOutTime: parsedAtt.data.checkOutTime ?? '',
+                  markedBy: req.auth!.userId,
+                },
+              },
+              { upsert: true, new: true }
+            );
+            await SyncEvent.create({
+              organizationId,
+              hostelId,
+              deviceId: device.deviceId,
+              idempotencyKey: op.idempotencyKey,
+              entityType: op.entityType,
+              entityId: String(attRecord._id),
               operation: op.operation,
               status: 'APPLIED',
             });

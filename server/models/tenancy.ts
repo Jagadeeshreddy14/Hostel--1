@@ -1,5 +1,11 @@
 import mongoose, { Schema, type InferSchemaType } from 'mongoose';
 import { USER_ROLES, type UserRoleType } from '../security/permissions.ts';
+import {
+  DEFAULT_WEBSITE_CONFIG,
+  WEBSITE_CARD_STYLES,
+  WEBSITE_COLOR_THEMES,
+  WEBSITE_LAYOUT_TEMPLATES,
+} from '../constants/websiteDefaults.ts';
 
 export { USER_ROLES, type UserRoleType };
 
@@ -70,6 +76,196 @@ const HostelSchema = new Schema(
       dateFormat: { type: String, default: 'DD-MM-YYYY', trim: true },
       timezone: { type: String, default: 'Asia/Kolkata', trim: true },
     },
+    websiteConfig: {
+      layoutTemplate: {
+        type: String,
+        enum: WEBSITE_LAYOUT_TEMPLATES,
+        default: DEFAULT_WEBSITE_CONFIG.layoutTemplate,
+      },
+      colorTheme: {
+        type: String,
+        enum: WEBSITE_COLOR_THEMES,
+        default: DEFAULT_WEBSITE_CONFIG.colorTheme,
+      },
+      cardStyle: {
+        type: String,
+        enum: WEBSITE_CARD_STYLES,
+        default: DEFAULT_WEBSITE_CONFIG.cardStyle,
+      },
+      brandShortName: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.brandShortName,
+        trim: true,
+        maxlength: 60,
+      },
+      announcementText: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.announcementText,
+        trim: true,
+        maxlength: 180,
+      },
+      heroTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.heroTitle,
+        trim: true,
+        maxlength: 160,
+      },
+      heroHighlightAccent: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.heroHighlightAccent,
+        trim: true,
+        maxlength: 80,
+      },
+      heroSubtitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.heroSubtitle,
+        trim: true,
+        maxlength: 500,
+      },
+      heroPhotoCaption: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.heroPhotoCaption,
+        trim: true,
+        maxlength: 100,
+      },
+      primaryCtaLabel: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.primaryCtaLabel,
+        trim: true,
+        maxlength: 50,
+      },
+      secondaryCtaLabel: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.secondaryCtaLabel,
+        trim: true,
+        maxlength: 50,
+      },
+      aboutTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.aboutTitle,
+        trim: true,
+        maxlength: 120,
+      },
+      aboutSubtitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.aboutSubtitle,
+        trim: true,
+        maxlength: 400,
+      },
+      missionTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.missionTitle,
+        trim: true,
+        maxlength: 60,
+      },
+      missionText: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.missionText,
+        trim: true,
+        maxlength: 200,
+      },
+      visionTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.visionTitle,
+        trim: true,
+        maxlength: 60,
+      },
+      visionText: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.visionText,
+        trim: true,
+        maxlength: 200,
+      },
+      yearsBadgeNumber: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.yearsBadgeNumber,
+        trim: true,
+        maxlength: 12,
+      },
+      yearsBadgeLabel: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.yearsBadgeLabel,
+        trim: true,
+        maxlength: 60,
+      },
+      bentoSectionTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.bentoSectionTitle,
+        trim: true,
+        maxlength: 120,
+      },
+      roomsSectionTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.roomsSectionTitle,
+        trim: true,
+        maxlength: 120,
+      },
+      roomsSectionSubtitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.roomsSectionSubtitle,
+        trim: true,
+        maxlength: 300,
+      },
+      facilitiesSectionTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.facilitiesSectionTitle,
+        trim: true,
+        maxlength: 120,
+      },
+      facilitiesSectionSubtitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.facilitiesSectionSubtitle,
+        trim: true,
+        maxlength: 300,
+      },
+      phonePeSectionTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.phonePeSectionTitle,
+        trim: true,
+        maxlength: 140,
+      },
+      phonePeSectionSubtitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.phonePeSectionSubtitle,
+        trim: true,
+        maxlength: 400,
+      },
+      rulesSectionTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.rulesSectionTitle,
+        trim: true,
+        maxlength: 120,
+      },
+      contactCardTitle: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.contactCardTitle,
+        trim: true,
+        maxlength: 80,
+      },
+      footerTagline: {
+        type: String,
+        default: DEFAULT_WEBSITE_CONFIG.footerTagline,
+        trim: true,
+        maxlength: 160,
+      },
+      sections: {
+        showAnnouncement: { type: Boolean, default: true },
+        showMetricsBar: { type: Boolean, default: true },
+        showAboutAndHours: { type: Boolean, default: true },
+        showHighlights: { type: Boolean, default: true },
+        showRooms: { type: Boolean, default: true },
+        showFacilities: { type: Boolean, default: true },
+        showPhonePe: { type: Boolean, default: true },
+        showPolicies: { type: Boolean, default: true },
+      },
+      highlights: [
+        {
+          title: { type: String, required: true, trim: true, maxlength: 60 },
+          description: { type: String, required: true, trim: true, maxlength: 160 },
+        },
+      ],
+      updatedAt: { type: Date, default: null },
+    },
     upiId: { type: String, default: '', trim: true },
     upiDisplayName: { type: String, default: '', trim: true },
     contactMobile: { type: String, default: '', trim: true },
@@ -110,6 +306,18 @@ const UserSchema = new Schema(
     },
     passwordHash: { type: String, required: true },
     isActive: { type: Boolean, default: true, index: true },
+    approvalStatus: {
+      type: String,
+      enum: ['APPROVED', 'PENDING_APPROVAL', 'REJECTED'],
+      default: 'APPROVED',
+      index: true,
+    },
+    approvalRemarks: { type: String, default: '', trim: true, maxlength: 300 },
+    requestedAccountType: {
+      type: String,
+      enum: ['RESIDENT', 'STAFF', ''],
+      default: '',
+    },
     emailVerified: { type: Boolean, default: false },
     phoneVerified: { type: Boolean, default: false },
     failedLoginAttempts: { type: Number, default: 0, min: 0 },

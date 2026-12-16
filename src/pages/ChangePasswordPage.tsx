@@ -40,7 +40,7 @@ export const ChangePasswordPage: React.FC = () => {
   return (
     <div className="max-w-xl space-y-6">
       {authMode === 'OFFLINE_TRUSTED' && (
-        <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           <ShieldAlert className="h-5 w-5 shrink-0 text-amber-700 mt-0.5" />
           <div>
             <p className="font-semibold">Online Verification Required</p>
@@ -52,9 +52,9 @@ export const ChangePasswordPage: React.FC = () => {
       )}
 
       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2 text-[#0B1F3A]">
-            <KeyRound className="h-4 w-4 text-[#059669]" />
+        <CardHeader className="border-b border-[#E5EAF2]">
+          <div className="flex items-center gap-2 text-[#082B59]">
+            <KeyRound className="h-4 w-4 text-[#16A36A]" />
             <CardTitle>Change Account Password</CardTitle>
           </div>
           <CardDescription>

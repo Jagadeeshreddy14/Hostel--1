@@ -231,8 +231,8 @@ export const HostelProfilePage: React.FC = () => {
         {/* Branding & Visual Assets */}
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2 text-[#0B1F3A]">
-              <Building2 className="h-4 w-4 text-[#059669]" />
+            <div className="flex items-center gap-2 text-[#082B59]">
+              <Building2 className="h-4 w-4 text-[#16A36A]" />
               <CardTitle>Hostel Identity &amp; Visual Branding</CardTitle>
             </div>
             <CardDescription>
@@ -244,7 +244,7 @@ export const HostelProfilePage: React.FC = () => {
               <div className="space-y-2">
                 <Label>Hostel Logo</Label>
                 <div className="flex items-center gap-4">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#E5EAF2] bg-slate-50">
                     {form.logo ? (
                       <img src={form.logo} alt="Hostel logo" className="h-full w-full object-cover" />
                     ) : (
@@ -252,8 +252,8 @@ export const HostelProfilePage: React.FC = () => {
                     )}
                   </div>
                   {canEdit && (
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      <ImagePlus className="h-3.5 w-3.5 text-[#059669]" />
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#E5EAF2] bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <ImagePlus className="h-3.5 w-3.5 text-[#16A36A]" />
                       <span>Upload Logo</span>
                       <input
                         type="file"
@@ -269,7 +269,7 @@ export const HostelProfilePage: React.FC = () => {
               <div className="space-y-2">
                 <Label>Hostel Cover Image</Label>
                 <div className="flex items-center gap-4">
-                  <div className="flex h-16 w-32 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+                  <div className="flex h-16 w-32 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#E5EAF2] bg-slate-50">
                     {form.coverImage ? (
                       <img src={form.coverImage} alt="Hostel cover" className="h-full w-full object-cover" />
                     ) : (
@@ -277,8 +277,8 @@ export const HostelProfilePage: React.FC = () => {
                     )}
                   </div>
                   {canEdit && (
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      <ImagePlus className="h-3.5 w-3.5 text-[#059669]" />
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#E5EAF2] bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <ImagePlus className="h-3.5 w-3.5 text-[#16A36A]" />
                       <span>Upload Cover</span>
                       <input
                         type="file"
@@ -355,8 +355,8 @@ export const HostelProfilePage: React.FC = () => {
         {/* Contact & Location */}
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2 text-[#0B1F3A]">
-              <MapPin className="h-4 w-4 text-[#059669]" />
+            <div className="flex items-center gap-2 text-[#082B59]">
+              <MapPin className="h-4 w-4 text-[#16A36A]" />
               <CardTitle>Contact, Address &amp; Business Registration</CardTitle>
             </div>
           </CardHeader>
@@ -457,7 +457,7 @@ export const HostelProfilePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 border-t border-slate-200 pt-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 border-t border-[#E5EAF2] pt-4">
               <div className="space-y-1.5">
                 <Label>GSTIN (Optional)</Label>
                 <Input

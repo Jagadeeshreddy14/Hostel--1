@@ -153,8 +153,8 @@ export const PaymentSettingsPage: React.FC = () => {
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-[#0B1F3A]">
-                <QrCode className="h-4 w-4 text-[#059669]" />
+              <div className="flex items-center gap-2 text-[#082B59]">
+                <QrCode className="h-4 w-4 text-[#16A36A]" />
                 <CardTitle>Hostel Rent Payment Details</CardTitle>
               </div>
               <CardDescription>
@@ -167,24 +167,24 @@ export const PaymentSettingsPage: React.FC = () => {
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-              <div className="flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+              <div className="flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E5EAF2] bg-[#F5F7FB]">
                 {ps?.qrImage ? (
                   <img src={ps.qrImage} alt="Hostel UPI QR Code" className="h-full w-full object-contain" />
                 ) : (
-                  <QrCode className="h-10 w-10 text-slate-400" />
+                  <QrCode className="h-10 w-10 text-[#5E6C84]" />
                 )}
               </div>
               <div className="space-y-3 text-sm min-w-0 flex-1">
                 <div>
-                  <p className="text-xs text-slate-500">Account Holder</p>
-                  <p className="font-semibold text-[#0B1F3A]">
+                  <p className="text-xs text-[#5E6C84]">Account Holder</p>
+                  <p className="font-semibold text-[#082B59]">
                     {ps?.accountHolder || user?.hostelName || 'Sri Srinivasa Boys Hostel'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Official UPI ID</p>
+                  <p className="text-xs text-[#5E6C84]">Official UPI ID</p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold text-[#0B1F3A] break-all">
+                    <span className="font-mono font-semibold text-[#082B59] break-all">
                       {ps?.upiId || 'Ask hostel office for UPI ID'}
                     </span>
                     {ps?.upiId && (
@@ -204,8 +204,8 @@ export const PaymentSettingsPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">Accepted Payment Modes</p>
-                  <p className="mt-0.5 text-xs font-medium text-slate-700">
+                  <p className="text-xs text-[#5E6C84]">Accepted Payment Modes</p>
+                  <p className="mt-0.5 text-xs font-medium text-[#172B4D]">
                     {methodLabels.join(' · ')}
                   </p>
                 </div>
@@ -213,29 +213,29 @@ export const PaymentSettingsPage: React.FC = () => {
             </div>
 
             {ps?.bankDetails?.bankName && (
-              <div className="border-t border-slate-200 pt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+              <div className="border-t border-[#E5EAF2] pt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
                 <div>
-                  <p className="text-slate-500">Bank Name</p>
-                  <p className="mt-0.5 font-medium text-[#0B1F3A]">{ps.bankDetails.bankName}</p>
+                  <p className="text-[#5E6C84]">Bank Name</p>
+                  <p className="mt-0.5 font-medium text-[#082B59]">{ps.bankDetails.bankName}</p>
                 </div>
                 {ps.bankDetails.ifsc && (
                   <div>
-                    <p className="text-slate-500">IFSC Code</p>
-                    <p className="mt-0.5 font-mono font-medium text-[#0B1F3A]">{ps.bankDetails.ifsc}</p>
+                    <p className="text-[#5E6C84]">IFSC Code</p>
+                    <p className="mt-0.5 font-mono font-medium text-[#082B59]">{ps.bankDetails.ifsc}</p>
                   </div>
                 )}
                 {ps.bankDetails.branch && (
                   <div>
-                    <p className="text-slate-500">Branch</p>
-                    <p className="mt-0.5 font-medium text-[#0B1F3A]">{ps.bankDetails.branch}</p>
+                    <p className="text-[#5E6C84]">Branch</p>
+                    <p className="mt-0.5 font-medium text-[#082B59]">{ps.bankDetails.branch}</p>
                   </div>
                 )}
               </div>
             )}
 
             {ps?.paymentInstructions && (
-              <div className="border-t border-slate-200 pt-4 text-xs text-slate-600 leading-relaxed">
-                <span className="font-semibold text-[#0B1F3A]">Instructions: </span>
+              <div className="border-t border-[#E5EAF2] pt-4 text-xs text-[#5E6C84] leading-relaxed">
+                <span className="font-semibold text-[#082B59]">Instructions: </span>
                 {ps.paymentInstructions}
               </div>
             )}
@@ -247,8 +247,8 @@ export const PaymentSettingsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="flex items-start gap-3 rounded-md border border-slate-200 bg-white p-4 text-xs text-slate-700">
-        <Lock className="h-4 w-4 shrink-0 text-[#059669] mt-0.5" />
+      <div className="flex items-start gap-3 rounded-2xl border border-[#E5EAF2] bg-white p-4 text-xs text-[#172B4D]">
+        <Lock className="h-4 w-4 shrink-0 text-[#16A36A] mt-0.5" />
         <div>
           <strong>Verification &amp; Banking Security:</strong> Resident-submitted UPI screenshots and UTR references always remain <span className="font-mono">PENDING_APPROVAL</span> until explicitly verified by Admin or Accountant. Full bank account numbers are masked for non-authorized roles.
         </div>
@@ -257,15 +257,13 @@ export const PaymentSettingsPage: React.FC = () => {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-[#0B1F3A]">
-              <Smartphone className="h-4 w-4 text-[#5F259F]" />
+            <div className="flex items-center gap-2 text-[#082B59]">
+              <Smartphone className="h-4 w-4 text-[#1769D2]" />
               <CardTitle>PhonePe Standard Checkout v2 Status</CardTitle>
             </div>
             <span
-              className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
-                phonePeStatusQuery.data?.v2Configured
-                  ? 'bg-emerald-50 text-[#059669]'
-                  : 'bg-purple-50 text-[#5F259F]'
+              className={`text-xs font-semibold ${
+                phonePeStatusQuery.data?.v2Configured ? 'text-[#16A36A]' : 'text-[#1769D2]'
               }`}
             >
               {phonePeStatusQuery.data?.v2Configured
@@ -279,23 +277,23 @@ export const PaymentSettingsPage: React.FC = () => {
             Server-side OAuth integration using your PhonePe Client ID and Client Secret from environment secrets.
           </CardDescription>
         </CardHeader>
-        <CardContent className="text-xs text-slate-600 space-y-2">
+        <CardContent className="text-xs text-[#5E6C84] space-y-2">
           <p>
             To enable PhonePe hosted Sandbox/Test checkout, add these server secrets in{' '}
-            <strong className="text-[#0B1F3A]">Settings → Secrets</strong> (never stored in browser code):{' '}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[#0B1F3A]">
+            <strong className="text-[#082B59]">Settings → Secrets</strong> (never stored in browser code):{' '}
+            <code className="rounded bg-[#F5F7FB] px-1.5 py-0.5 font-mono text-[#082B59]">
               PHONEPE_ENV=sandbox
             </code>
             ,{' '}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[#0B1F3A]">
+            <code className="rounded bg-[#F5F7FB] px-1.5 py-0.5 font-mono text-[#082B59]">
               PHONEPE_CLIENT_ID
             </code>
             ,{' '}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[#0B1F3A]">
+            <code className="rounded bg-[#F5F7FB] px-1.5 py-0.5 font-mono text-[#082B59]">
               PHONEPE_CLIENT_SECRET
             </code>
             , and{' '}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[#0B1F3A]">
+            <code className="rounded bg-[#F5F7FB] px-1.5 py-0.5 font-mono text-[#082B59]">
               PHONEPE_CLIENT_VERSION=1
             </code>
             .
@@ -312,8 +310,8 @@ export const PaymentSettingsPage: React.FC = () => {
       >
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2 text-[#0B1F3A]">
-              <QrCode className="h-4 w-4 text-[#059669]" />
+            <div className="flex items-center gap-2 text-[#082B59]">
+              <QrCode className="h-4 w-4 text-[#16A36A]" />
               <CardTitle>UPI Collection &amp; QR Code</CardTitle>
             </div>
             <CardDescription>
@@ -345,16 +343,16 @@ export const PaymentSettingsPage: React.FC = () => {
             <div className="space-y-2">
               <Label>Official UPI QR Code Image</Label>
               <div className="flex items-center gap-4">
-                <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E5EAF2] bg-[#F5F7FB]">
                   {form.qrImage ? (
                     <img src={form.qrImage} alt="UPI QR Code" className="h-full w-full object-contain" />
                   ) : (
-                    <QrCode className="h-8 w-8 text-slate-400" />
+                    <QrCode className="h-8 w-8 text-[#5E6C84]" />
                   )}
                 </div>
                 {canConfigure && (
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    <ImagePlus className="h-3.5 w-3.5 text-[#059669]" />
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E5EAF2] bg-white px-3.5 py-2 text-xs font-semibold text-[#172B4D] hover:bg-[#F5F7FB]">
+                    <ImagePlus className="h-3.5 w-3.5 text-[#16A36A]" />
                     <span>Upload UPI QR Image</span>
                     <input
                       type="file"
@@ -371,8 +369,8 @@ export const PaymentSettingsPage: React.FC = () => {
 
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2 text-[#0B1F3A]">
-              <CreditCard className="h-4 w-4 text-[#059669]" />
+            <div className="flex items-center gap-2 text-[#082B59]">
+              <CreditCard className="h-4 w-4 text-[#16A36A]" />
               <CardTitle>Bank Account &amp; Accepted Payment Modes</CardTitle>
             </div>
             <CardDescription>
@@ -425,20 +423,20 @@ export const PaymentSettingsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-slate-200 pt-4">
+            <div className="space-y-2 border-t border-[#E5EAF2] pt-4">
               <Label>Accepted Payment Methods</Label>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {ALL_METHODS.map((m) => (
                   <label
                     key={m.key}
-                    className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700"
+                    className="flex items-center gap-2 rounded-xl border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-xs font-medium text-[#172B4D]"
                   >
                     <input
                       type="checkbox"
                       disabled={!canConfigure}
                       checked={form.acceptedPaymentMethods.includes(m.key)}
                       onChange={() => toggleMethod(m.key)}
-                      className="accent-[#059669]"
+                      className="accent-[#16A36A]"
                     />
                     <span>{m.label}</span>
                   </label>

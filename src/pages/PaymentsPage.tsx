@@ -7,19 +7,30 @@ import {
   Eye,
   FileImage,
   Plus,
+  Printer,
   ReceiptText,
   Search,
   Smartphone,
   Upload,
   XCircle,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { apiGet, apiSend } from '../lib/apiClient';
 import { formatDateShort, formatINR } from '../lib/utils';
+import type { IncomeResponse } from '../types/dashboard';
 import { PhonePeGatewayModal } from '../components/PhonePeGatewayModal';
 import { Button } from '../components/ui/button';
-import { Card, CardContent } from '../components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input, Label, SelectField } from '../components/ui/input';
 import {
   Dialog,
@@ -169,6 +180,7 @@ export const PaymentsPage: React.FC = () => {
   >(undefined);
   const [openGenerateModal, setOpenGenerateModal] = useState(false);
   const [viewScreenshotPayment, setViewScreenshotPayment] = useState<PaymentItem | null>(null);
+  const [receiptPayment, setReceiptPayment] = useState<PaymentItem | null>(null);
   const [rejectTarget, setRejectTarget] = useState<PaymentItem | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -226,6 +238,12 @@ export const PaymentsPage: React.FC = () => {
     queryFn: () =>
       apiGet<DecryptedScreenshotResponse>(`/api/payments/${viewScreenshotPayment!._id}/screenshot`),
     enabled: Boolean(viewScreenshotPayment?._id),
+  });
+
+  const incomeChartQuery = useQuery({
+    queryKey: ['dashboard-income'],
+    queryFn: () => apiGet<IncomeResponse>('/api/dashboard/income'),
+    enabled: !isResidentRole && activeTab === 'PAYMENTS',
   });
 
   const ownResident = isResidentRole ? residentsLookup.data?.items?.[0] : undefined;
@@ -410,156 +428,201 @@ export const PaymentsPage: React.FC = () => {
   const invSummary = invoicesQuery.data?.summary;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('PAYMENTS')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              activeTab === 'PAYMENTS'
-                ? 'bg-[#0B1F3A] text-white'
-                : 'text-slate-600 hover:text-[#0B1F3A]'
-            }`}
-          >
-            <FileImage className="h-3.5 w-3.5" />
-            Payments &amp; Approvals
-          </button>
-          {canViewInvoices && (
+    <div className="space-y-5">
+      <Card>
+        <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-[#F5F7FB] p-1">
             <button
               type="button"
-              onClick={() => setActiveTab('INVOICES')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                activeTab === 'INVOICES'
-                  ? 'bg-[#0B1F3A] text-white'
-                  : 'text-slate-600 hover:text-[#0B1F3A]'
+              onClick={() => setActiveTab('PAYMENTS')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'PAYMENTS'
+                  ? 'bg-[#082B59] text-white shadow-xs'
+                  : 'text-[#5E6C84] hover:text-[#082B59]'
               }`}
             >
-              <ReceiptText className="h-3.5 w-3.5" />
-              {isResidentRole ? 'My Rent Invoices' : 'Monthly Rent Invoices'}
+              <FileImage className="h-3.5 w-3.5" />
+              {isResidentRole ? 'My Payments & Proof' : 'Payment Dashboard & Approvals'}
             </button>
-          )}
-        </div>
+            {canViewInvoices && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('INVOICES')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  activeTab === 'INVOICES'
+                    ? 'bg-[#082B59] text-white shadow-xs'
+                    : 'text-[#5E6C84] hover:text-[#082B59]'
+                }`}
+              >
+                <ReceiptText className="h-3.5 w-3.5" />
+                {isResidentRole ? 'My Rent Invoices' : 'Pending & Monthly Invoices'}
+              </button>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {canApprove && activeTab === 'INVOICES' && (
-            <Button
-              variant="outline"
-              onClick={() => setOpenGenerateModal(true)}
-              className="whitespace-nowrap shrink-0"
-            >
-              <CalendarPlus className="h-4 w-4" />
-              Generate Monthly Rent
-            </Button>
-          )}
-          {canSubmit && (
-            <>
-              {isResidentRole && (
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setPhonePePreset(undefined);
-                    setOpenPhonePeModal(true);
-                  }}
-                  className="bg-[#5F259F] text-white hover:bg-[#4B1D7E] whitespace-nowrap shrink-0"
-                >
-                  <Smartphone className="h-4 w-4" />
-                  Pay via PhonePe
-                </Button>
-              )}
+          <div className="flex flex-wrap items-center gap-2">
+            {canApprove && activeTab === 'INVOICES' && (
               <Button
-                variant="emerald"
-                onClick={() => {
-                  resetPaymentForm();
-                  setOpenPaymentModal(true);
-                }}
+                variant="outline"
+                onClick={() => setOpenGenerateModal(true)}
                 className="whitespace-nowrap shrink-0"
               >
-                <Plus className="h-4 w-4" />
-                {isResidentRole ? 'Submit Rent Payment' : 'Record Payment'}
+                <CalendarPlus className="h-4 w-4" />
+                Generate Monthly Rent
               </Button>
-            </>
-          )}
-        </div>
-      </div>
+            )}
+            {canSubmit && (
+              <>
+                {isResidentRole && (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setPhonePePreset(undefined);
+                      setOpenPhonePeModal(true);
+                    }}
+                    className="bg-[#5F259F] text-white hover:bg-[#4B1D7E] whitespace-nowrap shrink-0"
+                  >
+                    <Smartphone className="h-4 w-4" />
+                    Pay via PhonePe
+                  </Button>
+                )}
+                <Button
+                  variant="emerald"
+                  onClick={() => {
+                    resetPaymentForm();
+                    setOpenPaymentModal(true);
+                  }}
+                  className="whitespace-nowrap shrink-0"
+                >
+                  <Plus className="h-4 w-4" />
+                  {isResidentRole ? 'Submit Rent Payment' : 'Record Payment'}
+                </Button>
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {activeTab === 'PAYMENTS' ? (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">
+                <div className="text-xs font-semibold text-[#5E6C84]">
                   {isResidentRole ? 'Total Verified Paid' : 'Verified Rent & Deposits'}
                 </div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-[#059669]">
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#16A36A]">
                   {formatINR(paySummary?.verifiedTotal ?? 0)}
                 </div>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Pending Verification</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-amber-700">
+                <div className="text-xs font-semibold text-[#5E6C84]">Pending Verification</div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-amber-700">
                   {formatINR(paySummary?.pendingTotal ?? 0)}
                 </div>
-                <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                <div className="mt-0.5 text-[11px] text-[#5E6C84] tabular-nums">
                   {paySummary?.pendingCount ?? 0} awaiting approval
                 </div>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Rejected Entries</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">
+                <div className="text-xs font-semibold text-[#5E6C84]">Rejected Entries</div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#082B59]">
                   {paySummary?.rejectedCount ?? 0}
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={isResidentRole ? 'Search by UTR or mode...' : 'Search resident or UTR...'}
-                className="pl-9"
-              />
-            </div>
-            <SelectField
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              className="w-48"
-              aria-label="Filter verification status"
-            >
-              <option value="">All Verification States</option>
-              <option value="PENDING_APPROVAL">Pending Approval</option>
-              <option value="VERIFIED_APPROVED">Verified Approved</option>
-              <option value="REJECTED">Rejected</option>
-            </SelectField>
-            <SelectField
-              value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value);
-                setPage(1);
-              }}
-              className="w-44"
-              aria-label="Filter payment type"
-            >
-              <option value="">All Payment Types</option>
-              <option value="MONTHLY_RENT">Monthly Rent</option>
-              <option value="PARTIAL">Partial Rent</option>
-              <option value="ADVANCE">Advance</option>
-              <option value="SECURITY_DEPOSIT">Security Deposit</option>
-            </SelectField>
-          </div>
+          {!isResidentRole && (incomeChartQuery.data?.monthlySeries?.length ?? 0) > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-bold text-[#082B59]">
+                  Monthly Rent Collection Overview (Last 6 Months)
+                </CardTitle>
+                <CardDescription>
+                  Verified collections vs pending screenshot approvals
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={incomeChartQuery.data?.monthlySeries ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EAF2" />
+                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#5E6C84' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#5E6C84' }} />
+                    <Tooltip
+                      formatter={(value) => formatINR(Number(value || 0))}
+                      contentStyle={{ borderRadius: 12, borderColor: '#E5EAF2', fontSize: 12 }}
+                    />
+                    <Bar dataKey="income" name="Verified Collected" fill="#16A36A" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="pendingApproval" name="Pending Approval" fill="#1769D2" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex flex-wrap gap-1.5 rounded-xl bg-[#F5F7FB] p-1 w-fit">
+                {[
+                  { value: '', label: 'All History' },
+                  { value: 'PENDING_APPROVAL', label: 'Payment Approvals' },
+                  { value: 'VERIFIED_APPROVED', label: 'Paid / Verified' },
+                  { value: 'REJECTED', label: 'Rejected' },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(opt.value);
+                      setPage(1);
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                      statusFilter === opt.value
+                        ? 'bg-[#082B59] text-white shadow-xs'
+                        : 'text-[#5E6C84] hover:text-[#082B59]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative flex-1 min-w-[210px] max-w-xs">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E6C84]" />
+                  <Input
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder={isResidentRole ? 'Search by UTR or mode...' : 'Search resident or UTR...'}
+                    className="pl-9"
+                  />
+                </div>
+                <SelectField
+                  value={typeFilter}
+                  onChange={(e) => {
+                    setTypeFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-44"
+                  aria-label="Filter payment type"
+                >
+                  <option value="">All Payment Types</option>
+                  <option value="MONTHLY_RENT">Monthly Rent</option>
+                  <option value="PARTIAL">Partial Rent</option>
+                  <option value="ADVANCE">Advance</option>
+                  <option value="SECURITY_DEPOSIT">Security Deposit</option>
+                </SelectField>
+              </div>
+            </CardContent>
+          </Card>
 
           <Card>
             <CardContent className="p-0">
@@ -571,7 +634,7 @@ export const PaymentsPage: React.FC = () => {
                     <TableHead>Mode / UTR</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Date</TableHead>
-                    <TableHead>Screenshot Proof</TableHead>
+                    <TableHead>Proof / Receipt</TableHead>
                     <TableHead>Verification Status</TableHead>
                     {canApprove && <TableHead className="text-right">Approval</TableHead>}
                   </TableRow>
@@ -587,7 +650,7 @@ export const PaymentsPage: React.FC = () => {
                     <TableRow>
                       <TableCell
                         colSpan={isResidentRole ? 6 : canApprove ? 8 : 7}
-                        className="py-10 text-center text-slate-500"
+                        className="py-10 text-center text-[#5E6C84]"
                       >
                         No payment entries recorded yet.
                       </TableCell>
@@ -596,45 +659,47 @@ export const PaymentsPage: React.FC = () => {
                     paymentsQuery.data?.items.map((p) => (
                       <TableRow key={p._id}>
                         {!isResidentRole && (
-                          <TableCell className="font-medium text-[#0B1F3A]">
+                          <TableCell className="font-semibold text-[#082B59]">
                             {p.residentId?.fullName || 'Resident'}
-                            <div className="font-mono text-[11px] text-slate-500">
+                            <div className="font-mono text-[11px] text-[#5E6C84]">
                               {p.residentId?.residentCode}
                             </div>
                           </TableCell>
                         )}
                         <TableCell>
-                          <div className="font-medium text-[#0B1F3A]">
+                          <div className="font-semibold text-[#082B59]">
                             {p.paymentType.replaceAll('_', ' ')}
                           </div>
                           {p.invoiceId?.billingMonth && (
-                            <div className="font-mono text-[11px] text-slate-500">
+                            <div className="font-mono text-[11px] text-[#5E6C84]">
                               Invoice: {p.invoiceId.billingMonth}
                             </div>
                           )}
                           {(p.allocatedInvoices?.length ?? 0) > 0 && !p.invoiceId && (
-                            <div className="font-mono text-[11px] text-slate-500">
+                            <div className="font-mono text-[11px] text-[#5E6C84]">
                               Applied: {p.allocatedInvoices!.map((a) => a.billingMonth).join(', ')}
                             </div>
                           )}
                           {(p.advanceBalance ?? 0) > 0 && (
-                            <div className="text-[11px] font-medium text-[#059669] tabular-nums">
+                            <div className="text-[11px] font-semibold text-[#16A36A] tabular-nums">
                               Advance credit: {formatINR(p.advanceBalance!)}
                             </div>
                           )}
                         </TableCell>
                         <TableCell>
-                          <div>{p.mode}</div>
+                          <div className="font-medium">{p.mode}</div>
                           {p.utrRef && (
-                            <div className="font-mono text-[11px] text-slate-500">{p.utrRef}</div>
+                            <div className="font-mono text-[11px] text-[#5E6C84]">{p.utrRef}</div>
                           )}
                         </TableCell>
-                        <TableCell className="tabular-nums font-semibold">
+                        <TableCell className="tabular-nums font-bold text-[#082B59]">
                           {formatINR(p.amount)}
                         </TableCell>
-                        <TableCell className="tabular-nums">{formatDateShort(p.paymentDate)}</TableCell>
-                        <TableCell>
-                          {p.hasScreenshot ? (
+                        <TableCell className="tabular-nums text-xs text-[#5E6C84]">
+                          {formatDateShort(p.paymentDate)}
+                        </TableCell>
+                        <TableCell className="space-x-1.5 whitespace-nowrap">
+                          {p.hasScreenshot && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -642,20 +707,32 @@ export const PaymentsPage: React.FC = () => {
                               className="whitespace-nowrap"
                             >
                               <Eye className="h-3.5 w-3.5" />
-                              View Proof
+                              Proof
                             </Button>
-                          ) : (
-                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                          {p.verificationStatus === 'VERIFIED_APPROVED' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setReceiptPayment(p)}
+                              className="whitespace-nowrap"
+                            >
+                              <Printer className="h-3.5 w-3.5 text-[#1769D2]" />
+                              Receipt
+                            </Button>
+                          )}
+                          {!p.hasScreenshot && p.verificationStatus !== 'VERIFIED_APPROVED' && (
+                            <span className="text-xs text-[#5E6C84]">—</span>
                           )}
                         </TableCell>
                         <TableCell>
                           <div
                             className={
                               p.verificationStatus === 'VERIFIED_APPROVED'
-                                ? 'font-medium text-[#059669]'
+                                ? 'font-semibold text-[#16A36A] text-xs'
                                 : p.verificationStatus === 'REJECTED'
-                                ? 'font-medium text-red-600'
-                                : 'font-medium text-amber-700'
+                                ? 'font-semibold text-red-600 text-xs'
+                                : 'font-semibold text-amber-700 text-xs'
                             }
                           >
                             {p.verificationStatus.replaceAll('_', ' ')}
@@ -727,37 +804,37 @@ export const PaymentsPage: React.FC = () => {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Total Billed</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">
+            <Card className="rounded-2xl border-[#E5EAF2] shadow-sm">
+              <CardContent className="p-5">
+                <div className="text-xs font-semibold text-[#5E6C84]">Total Billed</div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#082B59]">
                   {formatINR(invSummary?.totalBilled ?? 0)}
                 </div>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Collected Against Invoices</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-[#059669]">
+            <Card className="rounded-2xl border-[#E5EAF2] shadow-sm">
+              <CardContent className="p-5">
+                <div className="text-xs font-semibold text-[#5E6C84]">Collected Against Invoices</div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#16A36A]">
                   {formatINR(invSummary?.totalPaid ?? 0)}
                 </div>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Balance Due</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-amber-700">
+            <Card className="rounded-2xl border-[#E5EAF2] shadow-sm">
+              <CardContent className="p-5">
+                <div className="text-xs font-semibold text-[#5E6C84]">Balance Due</div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-amber-700">
                   {formatINR(invSummary?.totalOutstanding ?? 0)}
                 </div>
               </CardContent>
             </Card>
-            <Card>
-              <CardContent className="p-4">
-                <div className="text-xs font-medium text-slate-500">Open / Overdue</div>
-                <div className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">
+            <Card className="rounded-2xl border-[#E5EAF2] shadow-sm">
+              <CardContent className="p-5">
+                <div className="text-xs font-semibold text-[#5E6C84]">Open / Overdue</div>
+                <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#082B59]">
                   {invSummary?.unpaidCount ?? 0}
                   {(invSummary?.overdueCount ?? 0) > 0 && (
-                    <span className="ml-2 text-xs font-semibold text-red-600">
+                    <span className="ml-2 text-xs font-semibold text-rose-600">
                       ({invSummary?.overdueCount} overdue)
                     </span>
                   )}
@@ -861,21 +938,21 @@ export const PaymentsPage: React.FC = () => {
                       return (
                         <TableRow key={inv._id}>
                           <TableCell>
-                            <div className="font-mono font-semibold text-[#0B1F3A] tabular-nums">
+                            <div className="font-mono font-semibold text-[#082B59] tabular-nums">
                               {inv.billingMonth}
                             </div>
                             {inv.invoiceNumber && (
-                              <div className="font-mono text-[11px] text-slate-500">
+                              <div className="font-mono text-[11px] text-[#5E6C84]">
                                 {inv.invoiceNumber}
                               </div>
                             )}
                           </TableCell>
                           {!isResidentRole && (
                             <TableCell>
-                              <div className="font-medium text-[#0B1F3A]">
+                              <div className="font-medium text-[#082B59]">
                                 {inv.residentId?.fullName || 'Resident'}
                               </div>
-                              <div className="font-mono text-[11px] text-slate-500">
+                              <div className="font-mono text-[11px] text-[#5E6C84]">
                                 {inv.residentId?.residentCode}
                                 {inv.residentId?.roomId?.roomNumber
                                   ? ` · Room ${inv.residentId.roomId.roomNumber}`
@@ -891,20 +968,20 @@ export const PaymentsPage: React.FC = () => {
                               </div>
                             )}
                           </TableCell>
-                          <TableCell className="tabular-nums text-[#059669]">
+                          <TableCell className="tabular-nums font-medium text-[#16A36A]">
                             {formatINR(inv.paidAmount)}
                           </TableCell>
-                          <TableCell className="tabular-nums font-semibold text-[#0B1F3A]">
+                          <TableCell className="tabular-nums font-semibold text-[#082B59]">
                             {formatINR(inv.balanceDue)}
                           </TableCell>
                           <TableCell className="tabular-nums">{formatDateShort(inv.dueDate)}</TableCell>
                           <TableCell
                             className={
                               inv.status === 'PAID'
-                                ? 'font-medium text-[#059669]'
+                                ? 'font-semibold text-[#16A36A]'
                                 : inv.status === 'OVERDUE'
-                                ? 'font-medium text-red-600'
-                                : 'font-medium text-amber-700'
+                                ? 'font-semibold text-rose-600'
+                                : 'font-semibold text-amber-700'
                             }
                           >
                             {inv.status}
@@ -924,7 +1001,7 @@ export const PaymentsPage: React.FC = () => {
                                       });
                                       setOpenPhonePeModal(true);
                                     }}
-                                    className="bg-[#5F259F] text-white hover:bg-[#4B1D7E] whitespace-nowrap"
+                                    className="bg-[#1769D2] text-white hover:bg-[#1254AA] whitespace-nowrap"
                                   >
                                     PhonePe
                                   </Button>
@@ -990,7 +1067,7 @@ export const PaymentsPage: React.FC = () => {
             <div className="space-y-1.5">
               <Label>Resident</Label>
               {isResidentRole ? (
-                <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-[#0B1F3A]">
+                <div className="rounded-lg border border-[#E5EAF2] bg-[#F5F7FB] px-3 py-2 text-sm font-medium text-[#082B59]">
                   {ownResident
                     ? `${ownResident.fullName} (${ownResident.residentCode})`
                     : 'Loading your resident profile...'}
@@ -1110,9 +1187,9 @@ export const PaymentsPage: React.FC = () => {
 
             <div className="space-y-1.5">
               <Label>Payment Screenshot Proof (Optional · PNG, JPEG, WebP, PDF max 2.5 MB)</Label>
-              <label className="flex cursor-pointer items-center justify-between rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs text-slate-600 hover:border-[#0B1F3A]">
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-[#CBD5E1] bg-[#F5F7FB] px-3 py-2.5 text-xs text-[#5E6C84] hover:border-[#1769D2]">
                 <span className="flex items-center gap-2 truncate">
-                  <Upload className="h-4 w-4 text-[#0B1F3A] shrink-0" />
+                  <Upload className="h-4 w-4 text-[#082B59] shrink-0" />
                   <span className="truncate">
                     {screenshotFile ? screenshotFile.fileName : 'Choose UPI / Bank receipt screenshot...'}
                   </span>
@@ -1207,7 +1284,7 @@ export const PaymentsPage: React.FC = () => {
                 />
               </div>
               <div className="flex items-end pb-2">
-                <label className="flex items-center gap-2 text-xs font-medium text-[#0B1F3A] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#082B59] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={generateForm.includeNoticePeriod}
@@ -1289,7 +1366,7 @@ export const PaymentsPage: React.FC = () => {
                     <a
                       href={screenshotQuery.data.screenshot.content}
                       download={screenshotQuery.data.screenshot.fileName}
-                      className="text-sm font-semibold text-[#0B1F3A] underline"
+                      className="text-sm font-semibold text-[#1769D2] underline"
                     >
                       Download Attached PDF Receipt
                     </a>
@@ -1373,6 +1450,71 @@ export const PaymentsPage: React.FC = () => {
               </Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Official Payment Receipt Dialog */}
+      <Dialog open={Boolean(receiptPayment)} onOpenChange={(o) => !o && setReceiptPayment(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Official Payment Receipt</DialogTitle>
+            <DialogDescription>
+              Verified Hostel Fee Receipt · {user?.hostelName || 'Sri Srinivasa Boys Hostel'}
+            </DialogDescription>
+          </DialogHeader>
+          {receiptPayment && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[#E5EAF2] bg-[#F5F7FB] p-4 space-y-2.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-[#5E6C84]">Receipt Reference</span>
+                  <span className="font-mono font-bold text-[#082B59]">
+                    #{receiptPayment._id.slice(-8).toUpperCase()}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#5E6C84]">Resident</span>
+                  <span className="font-semibold text-[#082B59]">
+                    {receiptPayment.residentId?.fullName || 'Resident'} (
+                    {receiptPayment.residentId?.residentCode || '—'})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#5E6C84]">Payment Type</span>
+                  <span className="font-semibold text-[#172B4D]">
+                    {receiptPayment.paymentType.replaceAll('_', ' ')}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#5E6C84]">Payment Mode / UTR</span>
+                  <span className="font-mono text-[#172B4D]">
+                    {receiptPayment.mode}
+                    {receiptPayment.utrRef ? ` · ${receiptPayment.utrRef}` : ''}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#5E6C84]">Date</span>
+                  <span className="tabular-nums text-[#172B4D]">
+                    {formatDateShort(receiptPayment.paymentDate)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-[#E5EAF2] pt-2.5 text-sm font-bold text-[#082B59]">
+                  <span>Amount Verified</span>
+                  <span className="tabular-nums text-[#16A36A]">
+                    {formatINR(receiptPayment.amount)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setReceiptPayment(null)}>
+                  Close
+                </Button>
+                <Button variant="default" onClick={() => window.print()}>
+                  <Printer className="h-4 w-4" />
+                  Print Receipt
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

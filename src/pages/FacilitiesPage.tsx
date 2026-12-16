@@ -164,60 +164,64 @@ export const FacilitiesPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search facilities..."
-              className="pl-9"
-            />
+    <div className="space-y-5">
+      <Card>
+        <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E6C84]" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search facilities..."
+                className="pl-9"
+              />
+            </div>
+            <SelectField
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-44"
+            >
+              <option value="">All Statuses</option>
+              <option value="AVAILABLE">Available</option>
+              <option value="MAINTENANCE">Maintenance</option>
+              <option value="UNAVAILABLE">Unavailable</option>
+            </SelectField>
           </div>
-          <SelectField
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-44"
-          >
-            <option value="">All Statuses</option>
-            <option value="AVAILABLE">Available</option>
-            <option value="MAINTENANCE">Maintenance</option>
-            <option value="UNAVAILABLE">Unavailable</option>
-          </SelectField>
-        </div>
 
-        {canConfigure && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => seedMutation.mutate()}
-              disabled={seedMutation.isPending}
-            >
-              <Sparkles className="h-4 w-4 text-[#059669]" />
-              Load 12 Standard Facilities
-            </Button>
-            <Button
-              variant="emerald"
-              onClick={() => {
-                setForm({
-                  name: '',
-                  category: 'CUSTOM',
-                  description: '',
-                  image: '',
-                  status: 'AVAILABLE',
-                  isCustom: true,
-                });
-                setAddOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-              Add Custom Facility
-            </Button>
-          </div>
-        )}
-      </div>
+          {canConfigure && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                variant="outline"
+                onClick={() => seedMutation.mutate()}
+                disabled={seedMutation.isPending}
+                className="whitespace-nowrap"
+              >
+                <Sparkles className="h-4 w-4 text-[#16A36A]" />
+                Load 12 Standard Facilities
+              </Button>
+              <Button
+                variant="emerald"
+                onClick={() => {
+                  setForm({
+                    name: '',
+                    category: 'CUSTOM',
+                    description: '',
+                    image: '',
+                    status: 'AVAILABLE',
+                    isCustom: true,
+                  });
+                  setAddOpen(true);
+                }}
+                className="whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4" />
+                Add Custom Facility
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {facilitiesQuery.isLoading ? (
         <Skeleton className="h-64 w-full" />
@@ -234,16 +238,16 @@ export const FacilitiesPage: React.FC = () => {
           {facilitiesQuery.data?.items.map((f) => (
             <Card key={f._id} className="overflow-hidden">
               {f.image && (
-                <div className="h-36 w-full border-b border-slate-200 bg-slate-100">
+                <div className="h-36 w-full border-b border-[#E5EAF2] bg-slate-100">
                   <img src={f.image} alt={f.name} className="h-full w-full object-cover" />
                 </div>
               )}
               <CardContent className="p-4 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#059669]" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A36A]" />
                     <div>
-                      <div className="font-semibold text-[#0B1F3A]">{f.name}</div>
+                      <div className="font-semibold text-[#082B59]">{f.name}</div>
                       <div className="text-[11px] font-mono text-slate-500">
                         {f.category} {f.isCustom ? '· CUSTOM' : ''}
                       </div>
@@ -252,7 +256,7 @@ export const FacilitiesPage: React.FC = () => {
                   <span
                     className={`text-xs font-medium ${
                       f.status === 'AVAILABLE'
-                        ? 'text-[#059669]'
+                        ? 'text-[#16A36A]'
                         : f.status === 'MAINTENANCE'
                         ? 'text-amber-700'
                         : 'text-red-600'
