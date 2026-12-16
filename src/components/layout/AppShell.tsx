@@ -84,6 +84,7 @@ export const SIDEBAR_ROUTES: SidebarRouteItem[] = [
     icon: Building,
     permission: null,
     anyPermissions: ['hostel:configure', 'rooms:read'],
+    excludeRoles: ['RESIDENT'],
   },
   {
     to: '/floors',
@@ -91,6 +92,7 @@ export const SIDEBAR_ROUTES: SidebarRouteItem[] = [
     icon: Layers,
     permission: null,
     anyPermissions: ['hostel:configure', 'rooms:read'],
+    excludeRoles: ['RESIDENT'],
   },
   { to: '/facilities', label: 'Facilities', icon: Sparkles, permission: null },
   {
@@ -99,6 +101,7 @@ export const SIDEBAR_ROUTES: SidebarRouteItem[] = [
     icon: IndianRupee,
     permission: null,
     anyPermissions: ['hostel:configure', 'invoices:read', 'admissions:read', 'payments:approve'],
+    excludeRoles: ['RESIDENT'],
   },
   {
     to: '/payment-settings',
@@ -110,7 +113,13 @@ export const SIDEBAR_ROUTES: SidebarRouteItem[] = [
   { to: '/hostel-policies', label: 'Hostel Policies', icon: ScrollText, permission: null },
   { to: '/users', label: 'Users & Access', icon: UsersRound, permission: 'users:read' },
   { to: '/roles', label: 'Roles & Permissions', icon: Shield, permission: 'roles:manage' },
-  { to: '/devices', label: 'Devices & Sessions', icon: Laptop, permission: null },
+  {
+    to: '/devices',
+    label: 'Devices & Sessions',
+    icon: Laptop,
+    permission: null,
+    excludeRoles: ['RESIDENT'],
+  },
   { to: '/change-password', label: 'Change Password', icon: KeyRound, permission: null },
   { to: '/settings', label: 'General Settings', icon: Settings, permission: 'hostel:configure' },
 ];
@@ -190,7 +199,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     '/payments': 'My Rent & Payments',
     '/maintenance': 'Complaints & Repairs',
     '/food-management': 'Mess Menu',
-    '/payment-settings': 'Payment UPI & Bank',
+    '/notifications': 'Notices & Updates',
+    '/facilities': 'Hostel Facilities',
+    '/payment-settings': 'Payment UPI & QR',
+    '/hostel-policies': 'Hostel Rules',
   };
 
   const getRouteLabel = (item: SidebarRouteItem) =>
@@ -322,35 +334,41 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <WifiOff className="h-3.5 w-3.5 text-[#D97706]" />
               )}
               <span>
-                {authMode === 'OFFLINE_TRUSTED'
+                {!isResidentRole && authMode === 'OFFLINE_TRUSTED'
                   ? 'Offline Trusted'
                   : isOnline
                   ? 'Online'
                   : 'Offline Mode'}
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">Pending Sync: {syncMeta.pendingCount}</span>
-              {syncMeta.lastSyncAt && (
+              {!isResidentRole && (
                 <>
-                  <span aria-hidden="true" className="hidden xl:inline">
-                    ·
-                  </span>
-                  <span className="hidden xl:inline tabular-nums">
-                    Synced {new Date(syncMeta.lastSyncAt).toLocaleTimeString('en-IN')}
-                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">Pending Sync: {syncMeta.pendingCount}</span>
+                  {syncMeta.lastSyncAt && (
+                    <>
+                      <span aria-hidden="true" className="hidden xl:inline">
+                        ·
+                      </span>
+                      <span className="hidden xl:inline tabular-nums">
+                        Synced {new Date(syncMeta.lastSyncAt).toLocaleTimeString('en-IN')}
+                      </span>
+                    </>
+                  )}
                 </>
               )}
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleSyncNow()}
-              disabled={syncing || !isOnline}
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Sync</span>
-            </Button>
+            {!isResidentRole && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleSyncNow()}
+                disabled={syncing || !isOnline}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Sync</span>
+              </Button>
+            )}
 
             {user && (
               <Button variant="ghost" size="sm" onClick={() => void logout()} title="Sign Out">
@@ -361,10 +379,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </header>
 
-        {(!isOnline || authMode === 'OFFLINE_TRUSTED') && (
+        {(!isOnline || (!isResidentRole && authMode === 'OFFLINE_TRUSTED')) && (
           <div className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-xs text-amber-900">
-            {authMode === 'OFFLINE_TRUSTED'
+            {!isResidentRole && authMode === 'OFFLINE_TRUSTED'
               ? 'Offline trusted session active — viewing cached data. Payment approvals, user/role administration, device revocation, and password changes remain locked until re-verified online.'
+              : isResidentRole
+              ? 'Offline mode active — viewing cached personal stay details. Connect to the internet to submit payments or new complaints.'
               : 'Offline mode active — viewing cached records. Permitted operations will queue locally and sync automatically when internet returns without overwriting cloud conflicts.'}
           </div>
         )}

@@ -22,6 +22,7 @@ import {
   VacatingRecord,
   RentInvoice,
   Payment,
+  PaymentGatewayTransaction,
   Expense,
   Staff,
   Attendance,
@@ -100,6 +101,7 @@ async function runTests() {
     VacatingRecord,
     RentInvoice,
     Payment,
+    PaymentGatewayTransaction,
     Expense,
     Staff,
     Attendance,
@@ -119,7 +121,7 @@ async function runTests() {
     PaymentSettings,
     HostelPolicy,
   ];
-  assert.equal(models.length, 31, 'All 31 Mongoose models (including Phase 5 BedTransfer) must be exported');
+  assert.equal(models.length, 32, 'All 32 Mongoose models (including PaymentGatewayTransaction) must be exported');
   for (const m of models) {
     assert.ok(m.modelName, 'Model must have valid modelName');
     assert.ok(m.schema.indexes().length > 0 || m.modelName === 'Organization', `${m.modelName} has indexes`);
@@ -164,7 +166,7 @@ async function runTests() {
     BedTransfer.schema.indexes().some(([fields]) => 'hostelId' in fields && 'residentId' in fields && 'transferDate' in fields),
     'BedTransfer must index resident transfer history'
   );
-  console.log('[PASS] All 31 Mongoose models, Session TTL, User, Phase 4 & Phase 5 indexes validated.');
+  console.log('[PASS] All 32 Mongoose models, Session TTL, User, Phase 4 & Phase 5 indexes validated.');
 
   // 2. Verify schema validation rejects invalid Resident & User fields
   const invalidResident = new Resident({
@@ -258,7 +260,84 @@ async function runTests() {
     policyErr = err as mongoose.Error.ValidationError;
   }
   assert.ok(policyErr?.errors.category, 'Unknown policy category must fail validation');
-  console.log('[PASS] Mongoose schema validation enforces Resident, User & Phase 4 configuration invariants.');
+
+  // Phase 7 Finance schema & index invariants
+  const invoiceIndexes = RentInvoice.schema.indexes();
+  assert.ok(
+    invoiceIndexes.some(
+      ([fields, opts]) =>
+        'hostelId' in fields &&
+        'residentId' in fields &&
+        'billingMonth' in fields &&
+        opts?.unique === true
+    ),
+    'RentInvoice must enforce unique index per hostel, resident, and billingMonth'
+  );
+  const defaultPayment = new Payment({
+    organizationId: new mongoose.Types.ObjectId(),
+    hostelId: new mongoose.Types.ObjectId(),
+    residentId: new mongoose.Types.ObjectId(),
+    amount: 5000,
+    mode: 'UPI',
+    recordedBy: new mongoose.Types.ObjectId(),
+  });
+  assert.equal(
+    defaultPayment.verificationStatus,
+    'PENDING_APPROVAL',
+    'New payments must always default to PENDING_APPROVAL'
+  );
+  const invalidExpense = new Expense({
+    organizationId: new mongoose.Types.ObjectId(),
+    hostelId: new mongoose.Types.ObjectId(),
+    category: 'GROCERIES',
+    description: 'Bad Expense',
+    amount: -50,
+    recordedBy: new mongoose.Types.ObjectId(),
+  });
+  let expErr: mongoose.Error.ValidationError | null = null;
+  try {
+    await invalidExpense.validate();
+  } catch (err) {
+    expErr = err as mongoose.Error.ValidationError;
+  }
+  assert.ok(expErr?.errors.amount, 'Negative Expense amount must fail validation');
+
+  // PhonePe PaymentGatewayTransaction schema invariants
+  const defaultGatewayTx = new PaymentGatewayTransaction({
+    organizationId: new mongoose.Types.ObjectId(),
+    hostelId: new mongoose.Types.ObjectId(),
+    residentId: new mongoose.Types.ObjectId(),
+    merchantTransactionId: `PGSSBH-TEST-${Date.now()}`,
+    gatewayMode: 'PHONEPE_V2_SANDBOX',
+    amount: 6500,
+    amountPaise: 650000,
+    initiatedBy: new mongoose.Types.ObjectId(),
+    expiresAt: new Date(Date.now() + 900_000),
+  });
+  await defaultGatewayTx.validate();
+  assert.equal(defaultGatewayTx.provider, 'PHONEPE');
+  assert.equal(defaultGatewayTx.gatewayMode, 'PHONEPE_V2_SANDBOX');
+  assert.equal(defaultGatewayTx.status, 'INITIATED');
+
+  const invalidGatewayTx = new PaymentGatewayTransaction({
+    organizationId: new mongoose.Types.ObjectId(),
+    hostelId: new mongoose.Types.ObjectId(),
+    residentId: new mongoose.Types.ObjectId(),
+    merchantTransactionId: `PGSSBH-BAD-${Date.now()}`,
+    amount: 0,
+    amountPaise: 0,
+    initiatedBy: new mongoose.Types.ObjectId(),
+    expiresAt: new Date(Date.now() + 900_000),
+  });
+  let gwErr: mongoose.Error.ValidationError | null = null;
+  try {
+    await invalidGatewayTx.validate();
+  } catch (err) {
+    gwErr = err as mongoose.Error.ValidationError;
+  }
+  assert.ok(gwErr?.errors.amount, 'PaymentGatewayTransaction with amount < 1 must fail validation');
+
+  console.log('[PASS] Mongoose schema validation enforces Resident, User, Phase 4, Phase 7 & PhonePe Gateway invariants.');
 
   // 3. Verify Allocation partial unique indexes prevent duplicate active bed & resident assignments
   const allocationIndexes = Allocation.schema.indexes();
@@ -611,9 +690,31 @@ async function runTests() {
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
 
-    // /api/permissions strictly requires JWT regardless of DB state
+    // Public Home Overview endpoint returns 200 and strictly omits PII / bank account details
+    const pubRes = await fetch(`${baseUrl}/api/public/hostel-overview`);
+    assert.equal(pubRes.status, 200);
+    const pubText = await pubRes.text();
+    const pubJson = JSON.parse(pubText) as {
+      hostel: { name: string };
+      rentPlans: unknown[];
+      facilities: unknown[];
+      paymentCapabilities: { phonePeUpiReady: boolean };
+    };
+    assert.ok(pubJson.hostel?.name, 'Public overview must return hostel name');
+    assert.ok(Array.isArray(pubJson.rentPlans) && pubJson.rentPlans.length > 0, 'Public overview must return rentPlans');
+    assert.ok(Array.isArray(pubJson.facilities) && pubJson.facilities.length > 0, 'Public overview must return facilities');
+    assert.equal(pubJson.paymentCapabilities?.phonePeUpiReady, true);
+    assert.equal(pubText.includes('accountNumber'), false, 'Public overview must NEVER leak bank account numbers');
+    assert.equal(pubText.includes('passwordHash'), false, 'Public overview must NEVER leak password hashes');
+    assert.equal(pubText.includes('residents'), false, 'Public overview must NEVER leak resident PII');
+    console.log('[PASS] Public Home Overview endpoint verified (non-PII showcase & tariff active).');
+
+    // /api/permissions and /api/payments/phonepe/config-status strictly require JWT regardless of DB state
     const permUnauth = await fetch(`${baseUrl}/api/permissions`);
     assert.equal(permUnauth.status, 401, 'GET /api/permissions without JWT must return 401');
+
+    const ppCfgUnauth = await fetch(`${baseUrl}/api/payments/phonepe/config-status`);
+    assert.equal(ppCfgUnauth.status, 401, 'GET /api/payments/phonepe/config-status without JWT must return 401');
 
     const dbReady = isMongoConfigured() && (await connectMongoDB());
     const unauthStatus = dbReady ? 401 : 503;
@@ -1684,8 +1785,8 @@ async function runTests() {
         assert.equal(portalDashJson.residentSelfService, true);
         assert.equal(portalDashJson.recentAdmissions.length, 0);
 
-        // Hostel-wide analytics, expenses, reports, and cross-resident payment submission are blocked (403)
-        const [incBlock, occBlock, expBlock, repBlock, crossPayBlock] = await Promise.all([
+        // Hostel-wide analytics, expenses, reports, buildings, floors, rent-plans, and cross-resident payment submission are blocked (403)
+        const [incBlock, occBlock, expBlock, repBlock, bldBlock, flrBlock, rpBlock, crossPayBlock] = await Promise.all([
           fetch(`${baseUrl}/api/dashboard/income`, {
             headers: { Authorization: `Bearer ${portalLoginJson.token}` },
           }),
@@ -1696,6 +1797,15 @@ async function runTests() {
             headers: { Authorization: `Bearer ${portalLoginJson.token}` },
           }),
           fetch(`${baseUrl}/api/reports`, {
+            headers: { Authorization: `Bearer ${portalLoginJson.token}` },
+          }),
+          fetch(`${baseUrl}/api/buildings`, {
+            headers: { Authorization: `Bearer ${portalLoginJson.token}` },
+          }),
+          fetch(`${baseUrl}/api/floors`, {
+            headers: { Authorization: `Bearer ${portalLoginJson.token}` },
+          }),
+          fetch(`${baseUrl}/api/rent-plans`, {
             headers: { Authorization: `Bearer ${portalLoginJson.token}` },
           }),
           fetch(`${baseUrl}/api/payments`, {
@@ -1716,7 +1826,284 @@ async function runTests() {
         assert.equal(occBlock.status, 403);
         assert.equal(expBlock.status, 403);
         assert.equal(repBlock.status, 403);
+        assert.equal(bldBlock.status, 403);
+        assert.equal(flrBlock.status, 403);
+        assert.equal(rpBlock.status, 403);
         assert.equal(crossPayBlock.status, 403);
+
+        // --- Phase 7: Monthly Rent Generation, Encrypted Screenshot Proof, Partial/Advance Allocation, Rejection & Ledger ---
+        const genInvoicesRes1 = await fetch(`${baseUrl}/api/invoices/generate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accJson.token}`,
+          },
+          body: JSON.stringify({
+            billingMonth: '2027-01',
+            defaultLateFee: 0,
+          }),
+        });
+        assert.equal(genInvoicesRes1.status, 201);
+        const genJson1 = (await genInvoicesRes1.json()) as {
+          createdCount: number;
+          invoices: Array<{ _id: string; residentId: string; balanceDue: number }>;
+        };
+        assert.ok(genJson1.createdCount >= 1, 'Monthly rent generation must create invoices for active residents');
+
+        // Idempotent second run skips already-billed residents
+        const genInvoicesRes2 = await fetch(`${baseUrl}/api/invoices/generate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accJson.token}`,
+          },
+          body: JSON.stringify({ billingMonth: '2027-01' }),
+        });
+        assert.equal(genInvoicesRes2.status, 200);
+        const genJson2 = (await genInvoicesRes2.json()) as { createdCount: number };
+        assert.equal(genJson2.createdCount, 0, 'Duplicate monthly rent generation must skip existing invoices');
+
+        // Resident self-scoped invoice list returns only own invoice
+        const portalInvoicesRes = await fetch(`${baseUrl}/api/invoices?billingMonth=2027-01`, {
+          headers: { Authorization: `Bearer ${portalLoginJson.token}` },
+        });
+        assert.equal(portalInvoicesRes.status, 200);
+        const portalInvoicesJson = (await portalInvoicesRes.json()) as {
+          items: Array<{ _id: string; balanceDue: number; rentAmount: number; residentId?: { _id: string } }>;
+        };
+        assert.equal(portalInvoicesJson.items.length, 1);
+        assert.equal(
+          String(portalInvoicesJson.items[0].residentId?._id),
+          portalResAdmJson.resident._id
+        );
+        const targetInvoiceId = portalInvoicesJson.items[0]._id;
+
+        // Resident submits partial rent payment with encrypted screenshot proof (must start PENDING_APPROVAL)
+        const screenshotContent = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+        const partialPayRes = await fetch(`${baseUrl}/api/payments`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${portalLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            residentId: portalResAdmJson.resident._id,
+            invoiceId: targetInvoiceId,
+            amount: 3000,
+            paymentType: 'PARTIAL',
+            mode: 'UPI',
+            utrRef: 'UTR-PARTIAL-701',
+            screenshot: {
+              fileName: 'upi-partial.png',
+              mimeType: 'image/png',
+              content: screenshotContent,
+            },
+          }),
+        });
+        assert.equal(partialPayRes.status, 201);
+        const partialPayJson = (await partialPayRes.json()) as {
+          payment: { _id: string; verificationStatus: string; hasScreenshot: boolean };
+        };
+        assert.equal(partialPayJson.payment.verificationStatus, 'PENDING_APPROVAL');
+        assert.equal(partialPayJson.payment.hasScreenshot, true);
+
+        // Another resident blocked from viewing this payment screenshot (403); Receptionist blocked from approving (403)
+        const crossShotBlock = await fetch(
+          `${baseUrl}/api/payments/${partialPayJson.payment._id}/screenshot`,
+          { headers: { Authorization: `Bearer ${resAccountJson.token}` } }
+        );
+        assert.equal(crossShotBlock.status, 403);
+
+        const recApproveBlock = await fetch(
+          `${baseUrl}/api/payments/${partialPayJson.payment._id}/approve`,
+          { method: 'POST', headers: { Authorization: `Bearer ${loginJson.token}` } }
+        );
+        assert.equal(recApproveBlock.status, 403);
+
+        // Accountant decrypts screenshot proof & approves partial payment -> invoice becomes PARTIAL
+        const accViewShot = await fetch(
+          `${baseUrl}/api/payments/${partialPayJson.payment._id}/screenshot`,
+          { headers: { Authorization: `Bearer ${accJson.token}` } }
+        );
+        assert.equal(accViewShot.status, 200);
+        const accShotJson = (await accViewShot.json()) as { screenshot: { content: string } };
+        assert.equal(accShotJson.screenshot.content, screenshotContent);
+
+        const approvePartialRes = await fetch(
+          `${baseUrl}/api/payments/${partialPayJson.payment._id}/approve`,
+          { method: 'POST', headers: { Authorization: `Bearer ${accJson.token}` } }
+        );
+        assert.equal(approvePartialRes.status, 200);
+        const partialInvoiceCheck = await RentInvoice.findById(targetInvoiceId).lean();
+        assert.equal(partialInvoiceCheck?.status, 'PARTIAL');
+        assert.equal(partialInvoiceCheck?.paidAmount, 3000);
+        assert.equal(partialInvoiceCheck?.balanceDue, 4500);
+
+        // Second payment (5000) settles remaining 4500 and creates 500 advanceBalance
+        const settlePayRes = await fetch(`${baseUrl}/api/payments`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${portalLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            residentId: portalResAdmJson.resident._id,
+            invoiceId: targetInvoiceId,
+            amount: 5000,
+            paymentType: 'MONTHLY_RENT',
+            mode: 'UPI',
+            utrRef: 'UTR-SETTLE-702',
+          }),
+        });
+        assert.equal(settlePayRes.status, 201);
+        const settlePayJson = (await settlePayRes.json()) as { payment: { _id: string } };
+
+        const approveSettleRes = await fetch(
+          `${baseUrl}/api/payments/${settlePayJson.payment._id}/approve`,
+          { method: 'POST', headers: { Authorization: `Bearer ${accJson.token}` } }
+        );
+        assert.equal(approveSettleRes.status, 200);
+        const approveSettleJson = (await approveSettleRes.json()) as {
+          payment: { advanceBalance: number };
+        };
+        assert.equal(approveSettleJson.payment.advanceBalance, 500);
+        const paidInvoiceCheck = await RentInvoice.findById(targetInvoiceId).lean();
+        assert.equal(paidInvoiceCheck?.status, 'PAID');
+        assert.equal(paidInvoiceCheck?.balanceDue, 0);
+
+        // Reject workflow records rejectionReason
+        const badPayRes = await fetch(`${baseUrl}/api/payments`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${portalLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            residentId: portalResAdmJson.resident._id,
+            amount: 1000,
+            paymentType: 'ADVANCE',
+            mode: 'UPI',
+            utrRef: 'UTR-DUP-703',
+          }),
+        });
+        assert.equal(badPayRes.status, 201);
+        const badPayJson = (await badPayRes.json()) as { payment: { _id: string } };
+        const rejectRes = await fetch(`${baseUrl}/api/payments/${badPayJson.payment._id}/reject`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accJson.token}`,
+          },
+          body: JSON.stringify({ reason: 'Duplicate UTR screenshot' }),
+        });
+        assert.equal(rejectRes.status, 200);
+        const rejectJson = (await rejectRes.json()) as {
+          payment: { verificationStatus: string; rejectionReason: string };
+        };
+        assert.equal(rejectJson.payment.verificationStatus, 'REJECTED');
+        assert.equal(rejectJson.payment.rejectionReason, 'Duplicate UTR screenshot');
+
+        // Expense CRUD + delete + Accounting Ledger summary
+        const expCreateRes = await fetch(`${baseUrl}/api/expenses`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accJson.token}`,
+          },
+          body: JSON.stringify({
+            category: 'ELECTRICITY',
+            description: 'Main block power bill',
+            amount: 2200,
+            paymentMode: 'UPI',
+            vendorName: 'TSSPDCL',
+          }),
+        });
+        assert.equal(expCreateRes.status, 201);
+        const expCreateJson = (await expCreateRes.json()) as { expense: { _id: string } };
+
+        const ledgerRes = await fetch(`${baseUrl}/api/accounting/ledger`, {
+          headers: { Authorization: `Bearer ${accJson.token}` },
+        });
+        assert.equal(ledgerRes.status, 200);
+        const ledgerJson = (await ledgerRes.json()) as {
+          summary: { verifiedIncome: number; totalExpenses: number; netCashflow: number };
+        };
+        assert.equal(ledgerJson.summary.verifiedIncome, 8000);
+        assert.equal(ledgerJson.summary.totalExpenses, 2200);
+        assert.equal(ledgerJson.summary.netCashflow, 5800);
+
+        const expDeleteRes = await fetch(`${baseUrl}/api/expenses/${expCreateJson.expense._id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accJson.token}` },
+        });
+        assert.equal(expDeleteRes.status, 200);
+        console.log('[PASS] Live MongoDB Phase 7 (Monthly rent generation, encrypted screenshot proof, partial/advance FIFO allocation, rejection remarks, expense CRUD & ledger) verified.');
+
+        // --- PhonePe Payment Gateway Roundtrip: Initiate -> Resident Isolation -> Confirm UTR (PENDING_APPROVAL) ---
+        const phonePeInitRes = await fetch(`${baseUrl}/api/payments/phonepe/initiate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${portalLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            residentId: portalResAdmJson.resident._id,
+            invoiceId: targetInvoiceId,
+            amount: 2500,
+            paymentType: 'ADVANCE',
+            method: 'UPI_QR',
+          }),
+        });
+        assert.equal(phonePeInitRes.status, 201);
+        const phonePeInitJson = (await phonePeInitRes.json()) as {
+          transaction: { merchantTransactionId: string; status: string };
+          gatewayMode: string;
+          upiIntentUrl: string;
+        };
+        assert.equal(phonePeInitJson.gatewayMode, 'PHONEPE_UPI_GATEWAY');
+        assert.equal(phonePeInitJson.transaction.status, 'INITIATED');
+        assert.ok(phonePeInitJson.upiIntentUrl.startsWith('upi://pay?'), 'Must build valid NPCI UPI intent link');
+
+        const merchantTxnId = phonePeInitJson.transaction.merchantTransactionId;
+
+        // Another resident cannot inspect or confirm someone else's PhonePe gateway transaction
+        const [otherStatusBlock, otherConfirmBlock] = await Promise.all([
+          fetch(`${baseUrl}/api/payments/phonepe/status/${merchantTxnId}`, {
+            headers: { Authorization: `Bearer ${resAccountJson.token}` },
+          }),
+          fetch(`${baseUrl}/api/payments/phonepe/confirm-upi`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${resAccountJson.token}`,
+            },
+            body: JSON.stringify({ merchantTransactionId: merchantTxnId, utrRef: 'HIJACK999' }),
+          }),
+        ]);
+        assert.equal(otherStatusBlock.status, 403);
+        assert.equal(otherConfirmBlock.status, 403);
+
+        // Owning resident submits UTR confirmation -> creates Payment in PENDING_APPROVAL state
+        const confirmUpiRes = await fetch(`${baseUrl}/api/payments/phonepe/confirm-upi`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${portalLoginJson.token}`,
+          },
+          body: JSON.stringify({
+            merchantTransactionId: merchantTxnId,
+            utrRef: 'T26121599887766',
+          }),
+        });
+        assert.equal(confirmUpiRes.status, 201);
+        const confirmUpiJson = (await confirmUpiRes.json()) as {
+          transaction: { status: string };
+          payment: { verificationStatus: string; utrRef: string };
+        };
+        assert.equal(confirmUpiJson.transaction.status, 'PENDING');
+        assert.equal(confirmUpiJson.payment.verificationStatus, 'PENDING_APPROVAL');
+        assert.equal(confirmUpiJson.payment.utrRef, 'T26121599887766');
+        console.log('[PASS] Live PhonePe Payment Gateway (UPI intent checkout, resident isolation & pending verification) verified.');
 
         // Disabling portal immediately blocks active session & future login
         const disablePortalRes = await fetch(
@@ -1760,6 +2147,10 @@ async function runTests() {
           Facility.deleteMany({ organizationId: org._id }),
           Floor.deleteMany({ organizationId: org._id }),
           Building.deleteMany({ organizationId: org._id }),
+          PaymentGatewayTransaction.deleteMany({ organizationId: org._id }),
+          Payment.deleteMany({ organizationId: org._id }),
+          Expense.deleteMany({ organizationId: org._id }),
+          Notification.deleteMany({ organizationId: org._id }),
           RentInvoice.deleteMany({ organizationId: org._id }),
           Allocation.deleteMany({ organizationId: org._id }),
           Resident.deleteMany({ organizationId: org._id }),

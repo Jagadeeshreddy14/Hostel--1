@@ -11,6 +11,8 @@ import financeRoutes from './routes/finance.ts';
 import operationsRoutes from './routes/operations.ts';
 import userDeviceRoutes from './routes/users.ts';
 import configurationRoutes from './routes/configuration.ts';
+import publicRoutes from './routes/public.ts';
+import phonepeRoutes from './routes/phonepe.ts';
 
 export function createApiApp() {
   const app = express();
@@ -62,7 +64,9 @@ export function createApiApp() {
     });
   });
 
+  app.use('/api', publicRoutes);
   app.use('/api/auth', authRoutes);
+  app.use('/api', phonepeRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api', userDeviceRoutes);
   app.use('/api', configurationRoutes);

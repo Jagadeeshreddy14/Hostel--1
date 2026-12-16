@@ -8,6 +8,7 @@ import {
   FileLock2,
   ScrollText,
   ShieldCheck,
+  Smartphone,
   Utensils,
   WalletCards,
   Wrench,
@@ -138,6 +139,16 @@ export const ResidentDashboardPage: React.FC = () => {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
+                <Button
+                  asChild
+                  size="sm"
+                  className="bg-[#5F259F] text-white hover:bg-[#4B1D7E] whitespace-nowrap shrink-0"
+                >
+                  <Link to="/payments?gateway=phonepe">
+                    <Smartphone className="h-3.5 w-3.5" />
+                    Pay via PhonePe
+                  </Link>
+                </Button>
                 <Button asChild variant="emerald" size="sm" className="whitespace-nowrap shrink-0">
                   <Link to="/payments">
                     <CreditCard className="h-3.5 w-3.5" />
@@ -482,9 +493,21 @@ export const ResidentDashboardPage: React.FC = () => {
               <CardTitle>My Open Rent Invoices</CardTitle>
               <CardDescription>Pending monthly rent balances</CardDescription>
             </div>
-            <Button asChild variant="emerald" size="sm" className="whitespace-nowrap shrink-0">
-              <Link to="/payments">Pay Due Rent</Link>
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                asChild
+                size="sm"
+                className="bg-[#5F259F] text-white hover:bg-[#4B1D7E] whitespace-nowrap shrink-0"
+              >
+                <Link to="/payments?gateway=phonepe">
+                  <Smartphone className="h-3.5 w-3.5" />
+                  Pay via PhonePe
+                </Link>
+              </Button>
+              <Button asChild variant="emerald" size="sm" className="whitespace-nowrap shrink-0">
+                <Link to="/payments">Pay Due Rent</Link>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="p-0">
             <Table>

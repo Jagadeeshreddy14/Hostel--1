@@ -224,7 +224,9 @@ export const FacilitiesPage: React.FC = () => {
       ) : (facilitiesQuery.data?.items.length ?? 0) === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-slate-500">
-            No hostel facilities added yet. Click &quot;Load 12 Standard Facilities&quot; (Wi-Fi, CCTV, Drinking water, Hot water, etc.) or add a custom facility.
+            {canConfigure
+              ? 'No hostel facilities added yet. Click "Load 12 Standard Facilities" (Wi-Fi, CCTV, Drinking water, Hot water, etc.) or add a custom facility.'
+              : 'No hostel facilities have been listed yet.'}
           </CardContent>
         </Card>
       ) : (

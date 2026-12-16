@@ -45,7 +45,10 @@ export const AuthGate: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   // Login state
-  const [loginPortal, setLoginPortal] = useState<'STAFF' | 'RESIDENT'>('STAFF');
+  const [loginPortal, setLoginPortal] = useState<'STAFF' | 'RESIDENT'>(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('portal') === 'resident' ? 'RESIDENT' : 'STAFF';
+  });
   const [identifier, setIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
@@ -63,10 +66,14 @@ export const AuthGate: React.FC = () => {
   );
 
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('portal') === 'resident') {
+      setLoginPortal('RESIDENT');
+    }
     if (location.pathname === '/forgot-password') setView('FORGOT_PASSWORD');
     else if (location.pathname === '/reset-password') setView('RESET_PASSWORD');
     else if (location.pathname === '/login') setView('LOGIN');
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     void listOfflineTrustedProfiles().then(setOfflineProfiles);
@@ -249,10 +256,15 @@ export const AuthGate: React.FC = () => {
             Sri Srinivasa Boys Hostel · Management System
           </span>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setShowBlueprint(true)}>
-          <Layers className="h-3.5 w-3.5" />
-          Phase 1 Architecture
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+            Hostel Home
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowBlueprint(true)}>
+            <Layers className="h-3.5 w-3.5" />
+            Phase 1 Architecture
+          </Button>
+        </div>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-6">

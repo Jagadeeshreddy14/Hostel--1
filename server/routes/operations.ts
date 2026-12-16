@@ -461,7 +461,11 @@ router.get('/notifications', async (req: AuthenticatedRequest, res) => {
 
 router.post('/notifications/mark-read', async (req: AuthenticatedRequest, res) => {
   try {
-    await Notification.updateMany({ hostelId: req.scopedHostelId, isRead: false }, { $set: { isRead: true } });
+    const filter: Record<string, unknown> = { hostelId: req.scopedHostelId, isRead: false };
+    if (req.auth!.roleName === 'RESIDENT') {
+      filter.recipientUserId = req.auth!.userId;
+    }
+    await Notification.updateMany(filter, { $set: { isRead: true } });
     res.json({ success: true });
   } catch {
     res.status(500).json({ error: 'Failed to mark notifications read.' });

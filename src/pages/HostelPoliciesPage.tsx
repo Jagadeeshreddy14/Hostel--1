@@ -37,8 +37,9 @@ interface PolicyItem {
 
 export const HostelPoliciesPage: React.FC = () => {
   const queryClient = useQueryClient();
-  const { hasPermission } = useAuth();
-  const canConfigure = hasPermission('hostel:configure');
+  const { user, hasPermission } = useAuth();
+  const isResidentRole = (user?.roleName || user?.role) === 'RESIDENT';
+  const canConfigure = !isResidentRole && hasPermission('hostel:configure');
 
   const [categoryFilter, setCategoryFilter] = useState('');
   const [includeHistory, setIncludeHistory] = useState(false);
@@ -198,16 +199,18 @@ export const HostelPoliciesPage: React.FC = () => {
             ))}
           </SelectField>
 
-          <label className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={includeHistory}
-              onChange={(e) => setIncludeHistory(e.target.checked)}
-              className="accent-[#059669]"
-            />
-            <History className="h-3.5 w-3.5 text-slate-500" />
-            <span>Show Revision History</span>
-          </label>
+          {canConfigure && (
+            <label className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeHistory}
+                onChange={(e) => setIncludeHistory(e.target.checked)}
+                className="accent-[#059669]"
+              />
+              <History className="h-3.5 w-3.5 text-slate-500" />
+              <span>Show Revision History</span>
+            </label>
+          )}
         </div>
 
         {canConfigure && (
@@ -223,7 +226,9 @@ export const HostelPoliciesPage: React.FC = () => {
       ) : (policiesQuery.data?.items.length ?? 0) === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-slate-500">
-            No hostel policies published yet. Add sections for Hostel Rules, Visitor Policy, Vacating Notice Period, and Rent Rules.
+            {canConfigure
+              ? 'No hostel policies published yet. Add sections for Hostel Rules, Visitor Policy, Vacating Notice Period, and Rent Rules.'
+              : 'No hostel rules or policies have been published yet.'}
           </CardContent>
         </Card>
       ) : (
@@ -235,25 +240,29 @@ export const HostelPoliciesPage: React.FC = () => {
                   <div className="flex items-center gap-2 text-xs font-medium text-[#059669]">
                     <BookText className="h-3.5 w-3.5" />
                     <span>{POLICY_CATEGORY_LABELS[p.category] || p.category}</span>
-                    <span className="text-slate-300">·</span>
-                    <span className="font-mono text-[#0B1F3A]">v{p.version}</span>
-                    <span className="text-slate-300">·</span>
-                    <span
-                      className={
-                        p.status === 'PUBLISHED'
-                          ? 'text-[#059669]'
-                          : p.status === 'SUPERSEDED'
-                          ? 'text-slate-500'
-                          : 'text-amber-700'
-                      }
-                    >
-                      {p.status}
-                    </span>
+                    {canConfigure && (
+                      <>
+                        <span className="text-slate-300">·</span>
+                        <span className="font-mono text-[#0B1F3A]">v{p.version}</span>
+                        <span className="text-slate-300">·</span>
+                        <span
+                          className={
+                            p.status === 'PUBLISHED'
+                              ? 'text-[#059669]'
+                              : p.status === 'SUPERSEDED'
+                              ? 'text-slate-500'
+                              : 'text-amber-700'
+                          }
+                        >
+                          {p.status}
+                        </span>
+                      </>
+                    )}
                   </div>
                   <CardTitle className="mt-1">{p.title}</CardTitle>
                   <CardDescription className="mt-0.5 tabular-nums">
                     Effective {formatDateShort(p.effectiveDate)} · Notice period: {p.noticePeriodDays} days
-                    {p.updatedBy?.name ? ` · Updated by ${p.updatedBy.name}` : ''}
+                    {canConfigure && p.updatedBy?.name ? ` · Updated by ${p.updatedBy.name}` : ''}
                   </CardDescription>
                 </div>
 

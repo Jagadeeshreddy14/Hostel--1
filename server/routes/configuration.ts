@@ -434,6 +434,10 @@ router.patch(
 // --- BUILDING MANAGEMENT ---
 router.get('/buildings', async (req: AuthenticatedRequest, res) => {
   try {
+    if (req.auth!.roleName === 'RESIDENT') {
+      res.status(403).json({ error: 'Forbidden: Residents cannot access building administration.' });
+      return;
+    }
     const hostelId = req.scopedHostelId!;
     const search = String(req.query.search ?? '').trim();
     const status = String(req.query.status ?? '').trim();
@@ -658,6 +662,10 @@ router.delete(
 // --- FLOOR MANAGEMENT ---
 router.get('/floors', async (req: AuthenticatedRequest, res) => {
   try {
+    if (req.auth!.roleName === 'RESIDENT') {
+      res.status(403).json({ error: 'Forbidden: Residents cannot access floor administration.' });
+      return;
+    }
     const hostelId = req.scopedHostelId!;
     const filter: Record<string, unknown> = { hostelId };
     if (typeof req.query.buildingId === 'string' && req.query.buildingId) {
@@ -905,6 +913,10 @@ router.patch(
 // --- RENT PLANS & HISTORICAL PRICING ---
 router.get('/rent-plans', async (req: AuthenticatedRequest, res) => {
   try {
+    if (req.auth!.roleName === 'RESIDENT') {
+      res.status(403).json({ error: 'Forbidden: Residents cannot access hostel rent plan configuration.' });
+      return;
+    }
     const filter: Record<string, unknown> = { hostelId: req.scopedHostelId };
     if (typeof req.query.status === 'string' && req.query.status) {
       filter.status = req.query.status;
@@ -1203,11 +1215,10 @@ router.get('/hostel-policies', async (req: AuthenticatedRequest, res) => {
     if (typeof req.query.category === 'string' && req.query.category) {
       filter.category = req.query.category;
     }
-    if (!includeHistory) {
-      filter.status =
-        req.auth!.roleName === 'RESIDENT'
-          ? 'PUBLISHED'
-          : { $in: ['PUBLISHED', 'DRAFT'] };
+    if (req.auth!.roleName === 'RESIDENT') {
+      filter.status = 'PUBLISHED';
+    } else if (!includeHistory) {
+      filter.status = { $in: ['PUBLISHED', 'DRAFT'] };
     }
 
     const items = await HostelPolicy.find(filter)

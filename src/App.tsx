@@ -7,6 +7,7 @@ import { AuthGate } from './components/AuthGate';
 import { AppShell } from './components/layout/AppShell';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ResidentDashboardPage } from './pages/ResidentDashboardPage';
+import { HomePage } from './pages/HomePage';
 import { ResidentsPage } from './pages/ResidentsPage';
 import { AdmissionsPage } from './pages/AdmissionsPage';
 import { RoomsBedsPage } from './pages/RoomsBedsPage';
@@ -113,7 +114,16 @@ const AuthenticatedApp: React.FC = () => {
   const { user, token } = useAuth();
 
   if (!user || !token) {
-    return <AuthGate />;
+    return (
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/home" element={<HomePage />} />
+        <Route path="/login" element={<AuthGate />} />
+        <Route path="/forgot-password" element={<AuthGate />} />
+        <Route path="/reset-password" element={<AuthGate />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
   }
 
   return (
@@ -263,28 +273,34 @@ const AuthenticatedApp: React.FC = () => {
         <Route
           path="/buildings"
           element={
-            <RequireAnyPermission permissions={['hostel:configure', 'rooms:read']}>
-              <BuildingManagementPage />
-            </RequireAnyPermission>
+            <RequireAdminDashboard>
+              <RequireAnyPermission permissions={['hostel:configure', 'rooms:read']}>
+                <BuildingManagementPage />
+              </RequireAnyPermission>
+            </RequireAdminDashboard>
           }
         />
         <Route
           path="/floors"
           element={
-            <RequireAnyPermission permissions={['hostel:configure', 'rooms:read']}>
-              <FloorManagementPage />
-            </RequireAnyPermission>
+            <RequireAdminDashboard>
+              <RequireAnyPermission permissions={['hostel:configure', 'rooms:read']}>
+                <FloorManagementPage />
+              </RequireAnyPermission>
+            </RequireAdminDashboard>
           }
         />
         <Route path="/facilities" element={<FacilitiesPage />} />
         <Route
           path="/rent-configuration"
           element={
-            <RequireAnyPermission
-              permissions={['hostel:configure', 'invoices:read', 'admissions:read', 'payments:approve']}
-            >
-              <RentConfigurationPage />
-            </RequireAnyPermission>
+            <RequireAdminDashboard>
+              <RequireAnyPermission
+                permissions={['hostel:configure', 'invoices:read', 'admissions:read', 'payments:approve']}
+              >
+                <RentConfigurationPage />
+              </RequireAnyPermission>
+            </RequireAdminDashboard>
           }
         />
         <Route
@@ -296,7 +312,14 @@ const AuthenticatedApp: React.FC = () => {
           }
         />
         <Route path="/hostel-policies" element={<HostelPoliciesPage />} />
-        <Route path="/devices" element={<DevicesSessionsPage />} />
+        <Route
+          path="/devices"
+          element={
+            <RequireAdminDashboard>
+              <DevicesSessionsPage />
+            </RequireAdminDashboard>
+          }
+        />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route
           path="/settings"
