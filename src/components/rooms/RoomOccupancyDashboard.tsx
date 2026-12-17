@@ -145,14 +145,14 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {data.buildingWise.length === 0 ? (
+          {!data.buildingWise?.length ? (
             <p className="py-10 text-center text-sm text-[#5E6C84]">
               No building occupancy data available yet.
             </p>
           ) : (
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.buildingWise} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
+                <BarChart data={data.buildingWise ?? []} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5EAF2" />
                   <XAxis dataKey="building" tick={{ fill: '#5E6C84', fontSize: 12 }} />
                   <YAxis allowDecimals={false} tick={{ fill: '#5E6C84', fontSize: 12 }} />
@@ -174,9 +174,9 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
         <div className="flex flex-wrap gap-1.5 rounded-xl bg-white border border-[#E5EAF2] p-1.5 w-fit">
           {(
             [
-              { id: 'BUILDING', label: `Building-wise (${data.buildingWise.length})` },
-              { id: 'FLOOR', label: `Floor-wise (${data.floorWise.length})` },
-              { id: 'ROOM', label: `Room-wise (${data.roomWise.length})` },
+              { id: 'BUILDING', label: `Building-wise (${data.buildingWise?.length ?? 0})` },
+              { id: 'FLOOR', label: `Floor-wise (${data.floorWise?.length ?? 0})` },
+              { id: 'ROOM', label: `Room-wise (${data.roomWise?.length ?? 0})` },
               {
                 id: 'BEDS',
                 label: `Available / Occupied / Maint. Lists`,
@@ -215,7 +215,7 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.buildingWise.map((b) => (
+                  {(data.buildingWise ?? []).map((b) => (
                     <TableRow key={b.building}>
                       <TableCell className="font-semibold text-[#082B59]">{b.building}</TableCell>
                       <TableCell className="tabular-nums">{b.totalRooms}</TableCell>
@@ -254,7 +254,7 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.floorWise.map((f) => (
+                  {(data.floorWise ?? []).map((f) => (
                     <TableRow key={`${f.building}-${f.floor}`}>
                       <TableCell className="font-semibold text-[#082B59]">{f.building}</TableCell>
                       <TableCell>{f.floorLocation}</TableCell>
@@ -293,7 +293,7 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.roomWise.map((r) => (
+                  {(data.roomWise ?? []).map((r) => (
                     <TableRow key={r._id}>
                       <TableCell className="font-mono font-bold text-[#082B59]">
                         {r.roomNumber}
@@ -327,14 +327,14 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm text-[#16A36A]">
-                  Available Beds ({data.bedLists.available.length})
+                  Available Beds ({data.bedLists?.available?.length ?? 0})
                 </CardTitle>
               </CardHeader>
               <CardContent className="max-h-72 overflow-y-auto space-y-2">
-                {data.bedLists.available.length === 0 ? (
+                {!data.bedLists?.available?.length ? (
                   <p className="text-xs text-[#5E6C84]">No vacant beds available.</p>
                 ) : (
-                  data.bedLists.available.map((b) => (
+                  (data.bedLists?.available ?? []).map((b) => (
                     <div
                       key={b._id}
                       className="flex items-center justify-between rounded-xl border border-[#E5EAF2] px-3 py-2 text-xs"
@@ -357,14 +357,14 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm text-[#082B59]">
-                  Occupied Beds ({data.bedLists.occupied.length})
+                  Occupied Beds ({data.bedLists?.occupied?.length ?? 0})
                 </CardTitle>
               </CardHeader>
               <CardContent className="max-h-72 overflow-y-auto space-y-2">
-                {data.bedLists.occupied.length === 0 ? (
+                {!data.bedLists?.occupied?.length ? (
                   <p className="text-xs text-[#5E6C84]">No occupied beds.</p>
                 ) : (
-                  data.bedLists.occupied.map((b) => (
+                  (data.bedLists?.occupied ?? []).map((b) => (
                     <div
                       key={b._id}
                       className="flex items-center justify-between rounded-xl border border-[#E5EAF2] px-3 py-2 text-xs"
@@ -388,14 +388,14 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm text-amber-700">
-                  Maintenance Beds ({data.bedLists.maintenance.length})
+                  Maintenance Beds ({data.bedLists?.maintenance?.length ?? 0})
                 </CardTitle>
               </CardHeader>
               <CardContent className="max-h-72 overflow-y-auto space-y-2">
-                {data.bedLists.maintenance.length === 0 ? (
+                {!data.bedLists?.maintenance?.length ? (
                   <p className="text-xs text-[#5E6C84]">No beds under maintenance.</p>
                 ) : (
-                  data.bedLists.maintenance.map((b) => (
+                  (data.bedLists?.maintenance ?? []).map((b) => (
                     <div
                       key={b._id}
                       className="rounded-xl border border-amber-200 bg-amber-50/40 px-3 py-2 text-xs"

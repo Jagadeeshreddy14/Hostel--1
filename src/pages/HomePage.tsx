@@ -190,49 +190,51 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const renderMetricBar = (onDarkHero = false) => (
     <div
-      className={`mt-10 grid grid-cols-2 gap-4 ${
-        onDarkHero ? 'border-t border-white/15 pt-8' : 'border-y border-slate-200 py-6'
-      } lg:grid-cols-4`}
+      className={`mt-12 grid grid-cols-2 gap-6 lg:grid-cols-4 lg:gap-0 ${
+        onDarkHero
+          ? 'rounded-2xl border border-white/15 bg-white/5 p-6 backdrop-blur-sm lg:divide-x lg:divide-white/10'
+          : 'rounded-2xl border border-slate-200/80 bg-white p-6 shadow-lg shadow-slate-900/5 lg:divide-x lg:divide-slate-100'
+      }`}
     >
-      <div>
-        <div className={`text-xs font-medium ${onDarkHero ? 'text-slate-300' : 'text-slate-500'}`}>
+      <div className="lg:pr-6">
+        <div className={`text-xs font-medium uppercase tracking-wider ${onDarkHero ? 'text-slate-300' : 'text-slate-500'}`}>
           Available Beds Now
         </div>
         <div
-          className="mt-1 text-2xl font-bold tabular-nums"
+          className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl"
           style={{ color: onDarkHero ? '#34D399' : palette.accentHex }}
         >
           {availableBeds} Beds
         </div>
       </div>
-      <div>
-        <div className={`text-xs font-medium ${onDarkHero ? 'text-slate-300' : 'text-slate-500'}`}>
+      <div className="lg:px-6">
+        <div className={`text-xs font-medium uppercase tracking-wider ${onDarkHero ? 'text-slate-300' : 'text-slate-500'}`}>
           Monthly Tariff Starts At
         </div>
         <div
-          className="mt-1 text-2xl font-bold tabular-nums"
+          className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl"
           style={{ color: onDarkHero ? '#FFFFFF' : palette.primaryHex }}
         >
           {formatINR(startingRent)}
         </div>
       </div>
-      <div>
-        <div className={`text-xs font-medium ${onDarkHero ? 'text-slate-300' : 'text-slate-500'}`}>
+      <div className="lg:px-6">
+        <div className={`text-xs font-medium uppercase tracking-wider ${onDarkHero ? 'text-slate-300' : 'text-slate-500'}`}>
           Hostel Capacity
         </div>
         <div
-          className="mt-1 text-2xl font-bold tabular-nums"
+          className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl"
           style={{ color: onDarkHero ? '#FFFFFF' : palette.primaryHex }}
         >
           {totalBeds} Residents
         </div>
       </div>
-      <div>
-        <div className={`text-xs font-medium ${onDarkHero ? 'text-slate-300' : 'text-slate-500'}`}>
+      <div className="lg:pl-6">
+        <div className={`text-xs font-medium uppercase tracking-wider ${onDarkHero ? 'text-slate-300' : 'text-slate-500'}`}>
           Reception Hours
         </div>
         <div
-          className="mt-1 text-lg font-semibold tabular-nums"
+          className="mt-1.5 text-lg font-semibold tracking-tight tabular-nums sm:text-xl"
           style={{ color: onDarkHero ? '#FFFFFF' : palette.primaryHex }}
         >
           {receptionHours}
@@ -404,17 +406,29 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           {embeddedPreview ? (
             <span
-              className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight whitespace-nowrap shrink-0"
               style={{ color: isMidnightDark ? '#FFFFFF' : palette.primaryHex }}
             >
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-sm"
+                style={{ backgroundColor: palette.accentHex }}
+              >
+                <Building2 className="h-4 w-4" />
+              </span>
               {cfg.brandShortName}
             </span>
           ) : (
             <Link
               to="/home"
-              className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight whitespace-nowrap shrink-0"
               style={{ color: isMidnightDark ? '#FFFFFF' : palette.primaryHex }}
             >
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-sm"
+                style={{ backgroundColor: palette.accentHex }}
+              >
+                <Building2 className="h-4 w-4" />
+              </span>
               {cfg.brandShortName}
             </Link>
           )}
@@ -928,39 +942,56 @@ export const HomePage: React.FC<HomePageProps> = ({
 
         {/* 5. ORIGINAL SPLIT_EXECUTIVE */}
         {cfg.layoutTemplate === 'SPLIT_EXECUTIVE' && (
-          <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-            <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12">
-              <div className="flex flex-col justify-between gap-6 lg:col-span-6">
+          <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
+            <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-12">
+              <div className="flex flex-col justify-between gap-8 lg:col-span-6">
                 <div className="space-y-5">
-                  <p className="text-xs font-medium text-slate-500">
-                    {hostelName}
-                    <span aria-hidden="true"> · </span>
-                    {areaCity}
-                  </p>
+                  <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50/90 px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-xs">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                    <span>{hostelName}</span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="text-slate-500">{areaCity}</span>
+                  </div>
                   <h1
-                    className="font-bold tracking-tight leading-[1.1]"
+                    className="font-bold tracking-tight leading-[1.08]"
                     style={{
                       color: palette.primaryHex,
-                      fontSize: 'clamp(2.1rem, 4vw, 3.4rem)',
+                      fontSize: 'clamp(2.25rem, 4.2vw, 3.5rem)',
                       textWrap: 'balance',
                     }}
                   >
                     {cfg.heroTitle}
                   </h1>
-                  <p className="max-w-xl text-base leading-relaxed text-slate-600">
+                  <p className="max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
                     {cfg.heroSubtitle}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  {renderPrimaryCta('accent')}
-                  {renderSecondaryCta(false)}
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center gap-3.5">
+                    {renderPrimaryCta('accent')}
+                    {renderSecondaryCta(false)}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-xs font-medium text-slate-500">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Zero Brokerage
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Instant PhonePe Receipts
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      24/7 CCTV &amp; Security
+                    </span>
+                  </div>
                 </div>
               </div>
 
               <div className="lg:col-span-6">
                 <div
-                  className={`relative h-full min-h-[260px] overflow-hidden ${radiusInner} border border-slate-200 bg-slate-100`}
+                  className={`relative h-full min-h-[300px] overflow-hidden ${radiusCard} border border-slate-200/80 bg-slate-100 shadow-xl shadow-slate-900/10`}
                 >
                   <img
                     src="/src/assets/images/hostel_exterior_hero_1797325657617.jpg"
@@ -971,9 +1002,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                       e.currentTarget.style.display = 'none';
                     }}
                   />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent p-5 text-white">
+                  <div className="pointer-events-none absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-900 shadow-md backdrop-blur-sm">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                    <span className="tabular-nums">{availableBeds} Beds Available</span>
+                  </div>
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent p-6 text-white">
                     <p className="text-xs font-medium text-emerald-300">{fullAddress}</p>
-                    <p className="mt-0.5 text-sm font-semibold">{cfg.heroPhotoCaption}</p>
+                    <p className="mt-1 text-sm font-semibold">{cfg.heroPhotoCaption}</p>
                   </div>
                 </div>
               </div>
