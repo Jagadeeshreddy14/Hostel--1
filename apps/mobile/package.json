@@ -11,10 +11,10 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@hms/shared": "workspace:*",
-    "@hms/sync-engine": "workspace:*",
-    "@hms/ui": "workspace:*",
-    "@hms/validation": "workspace:*",
+    "@hms/shared": "*",
+    "@hms/sync-engine": "*",
+    "@hms/ui": "*",
+    "@hms/validation": "*",
     "idb": "^8.0.2",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",

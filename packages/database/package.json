@@ -17,7 +17,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@hms/shared": "workspace:*"
+    "@hms/shared": "*"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

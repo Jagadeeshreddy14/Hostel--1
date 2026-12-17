@@ -12,11 +12,11 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@hms/database": "workspace:*",
-    "@hms/shared": "workspace:*",
-    "@hms/sync-engine": "workspace:*",
-    "@hms/ui": "workspace:*",
-    "@hms/validation": "workspace:*",
+    "@hms/database": "*",
+    "@hms/shared": "*",
+    "@hms/sync-engine": "*",
+    "@hms/ui": "*",
+    "@hms/validation": "*",
     "better-sqlite3": "^11.8.1",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",

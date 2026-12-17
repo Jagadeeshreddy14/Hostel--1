@@ -1,8 +1,28 @@
+# Dependencies
 node_modules/
+
+# Build outputs
 build/
 dist/
-coverage/
-.DS_Store
-*.log
+server.js
+*.tsbuildinfo
+
+# Environment variables
+.env
 .env*
 !.env.example
+
+# Logs & debug
+logs/
+*.log
+npm-debug.log*
+
+# Coverage & testing
+coverage/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

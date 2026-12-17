@@ -12,10 +12,10 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@hms/database": "workspace:*",
-    "@hms/shared": "workspace:*",
-    "@hms/sync-engine": "workspace:*",
-    "@hms/validation": "workspace:*",
+    "@hms/database": "*",
+    "@hms/shared": "*",
+    "@hms/sync-engine": "*",
+    "@hms/validation": "*",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",

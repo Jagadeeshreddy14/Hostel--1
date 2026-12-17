@@ -13,6 +13,7 @@ import { requireDatabase } from '../middleware/requireDb.ts';
 import { requireAuth, requirePermissions, type AuthenticatedRequest } from '../middleware/auth.ts';
 import { validateBody } from '../middleware/validate.ts';
 import { recordAuditLog } from '../services/audit.ts';
+import { sendEmail } from '../services/emailService.ts';
 
 const router = Router();
 const VALID_PERMISSION_SET = new Set<string>(ALL_PERMISSIONS.map((p) => p.key));
@@ -469,6 +470,29 @@ router.patch(
 
       await existing.save();
 
+      if (body.approvalStatus === 'APPROVED' && existing.email) {
+        const portalUrl = `${process.env.APP_URL || 'http://localhost:3000'}/login`;
+        await sendEmail({
+          to: existing.email,
+          subject: 'Account Approved — Your Portal Login Details',
+          html: `<p>Hello <strong>${existing.name}</strong>,</p>
+            <p>Your hostel portal account has been approved and is now <strong>Active</strong>.</p>
+            <p><strong>Registered Email:</strong> ${existing.email}<br/>
+            <strong>Sign-In Method:</strong> Passwordless Email OTP (6-digit code)<br/>
+            <strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
+            <p>Visit the login page, enter your registered email, and click <strong>Send OTP</strong> to sign in.</p>`,
+        }).catch(() => undefined);
+      } else if (body.approvalStatus === 'REJECTED' && existing.email) {
+        await sendEmail({
+          to: existing.email,
+          subject: 'Registration Status Update',
+          html: `<p>Hello <strong>${existing.name}</strong>,</p>
+            <p>Your hostel portal registration request could not be approved at this time.</p>
+            ${body.approvalRemarks ? `<p><strong>Reason:</strong> ${body.approvalRemarks}</p>` : ''}
+            <p>Please contact the hostel office for further assistance.</p>`,
+        }).catch(() => undefined);
+      }
+
       if (existing.isActive === false || existing.approvalStatus === 'REJECTED') {
         await Session.updateMany(
           { userId: existing._id, revokedAt: null },
@@ -543,6 +567,29 @@ router.delete(
 
       existing.isActive = false;
       await existing.save();
+
+      if (body.approvalStatus === 'APPROVED' && existing.email) {
+        const portalUrl = `${process.env.APP_URL || 'http://localhost:3000'}/login`;
+        await sendEmail({
+          to: existing.email,
+          subject: 'Account Approved — Your Portal Login Details',
+          html: `<p>Hello <strong>${existing.name}</strong>,</p>
+            <p>Your hostel portal account has been approved and is now <strong>Active</strong>.</p>
+            <p><strong>Registered Email:</strong> ${existing.email}<br/>
+            <strong>Sign-In Method:</strong> Passwordless Email OTP (6-digit code)<br/>
+            <strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
+            <p>Visit the login page, enter your registered email, and click <strong>Send OTP</strong> to sign in.</p>`,
+        }).catch(() => undefined);
+      } else if (body.approvalStatus === 'REJECTED' && existing.email) {
+        await sendEmail({
+          to: existing.email,
+          subject: 'Registration Status Update',
+          html: `<p>Hello <strong>${existing.name}</strong>,</p>
+            <p>Your hostel portal registration request could not be approved at this time.</p>
+            ${body.approvalRemarks ? `<p><strong>Reason:</strong> ${body.approvalRemarks}</p>` : ''}
+            <p>Please contact the hostel office for further assistance.</p>`,
+        }).catch(() => undefined);
+      }
 
       await Promise.all([
         Session.updateMany(
