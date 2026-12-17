@@ -29,6 +29,7 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
 import { parsePagination, validateBody } from '../middleware/validate.ts';
+import { sendEmail } from '../services/emailService.ts';
 import { recordAuditLog } from '../services/audit.ts';
 import {
   AVAILABLE_BED_STATUSES,
@@ -1215,6 +1216,20 @@ router.post(
               securityDeposit: Number(resPayload.securityDeposit ?? 0),
               status: 'ACTIVE',
             });
+            if (typeof resPayload.email === 'string' && resPayload.email.trim()) {
+              const portalUrl = `${process.env.APP_URL || 'http://localhost:3000'}/login`;
+              await sendEmail({
+                to: resPayload.email.trim(),
+                subject: 'Welcome to Sri Srinivasa Boys Hostel — Your Admission & Login Details',
+                html: `<p>Hello <strong>${resPayload.fullName}</strong>,</p>
+                  <p>Your resident profile has been created by the hostel administration.</p>
+                  <p><strong>Resident Code:</strong> ${createdResident.residentCode}<br/>
+                  <strong>Registered Email:</strong> ${resPayload.email.trim()}<br/>
+                  <strong>Monthly Rent:</strong> ₹${createdResident.monthlyRent}<br/>
+                  <strong>Portal Login:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
+                  <p>Use your registered email with <strong>Email OTP</strong> on the login page to access your resident dashboard.</p>`,
+              }).catch(() => undefined);
+            }
             await SyncEvent.create({
               organizationId,
               hostelId,
