@@ -77,7 +77,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [enquiryName, setEnquiryName] = useState('');
   const [enquiryPhone, setEnquiryPhone] = useState('');
   const [enquiryEmail, setEnquiryEmail] = useState('');
-  const [enquirySharing, setEnquirySharing] = useState('2 Sharing');
+  const [enquirySharing, setEnquirySharing] = useState('Two Sharing');
   const [enquiryMessage, setEnquiryMessage] = useState('');
   const [enquirySubmitting, setEnquirySubmitting] = useState(false);
   const [enquirySuccess, setEnquirySuccess] = useState<string | null>(null);
@@ -206,7 +206,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   return (
     <div
-      className="min-h-screen bg-[#F8F9F7] text-[#202B33] antialiased"
+      className="min-h-screen scroll-smooth bg-[#F8F9F7] text-[#202B33] antialiased"
       style={{ fontFamily: "'Inter', 'Manrope', system-ui, sans-serif" }}
     >
       {/* A. Navigation Bar */}
@@ -336,6 +336,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                   >
                     Contact Us
                   </a>
+                  <a
+                    href="https://median.co/share/xlmwajp#apk"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-[#C7A77B] bg-white px-5 text-sm font-semibold text-[#172B3A] transition-colors hover:bg-[#F8F9F7]"
+                  >
+                    Download Mobile App
+                  </a>
                 </div>
 
                 <div className="grid grid-cols-3 gap-4 border-t border-[#E9ECE8] pt-6">
@@ -423,7 +431,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             ].map((item) => (
               <div
                 key={item.title}
-                className="rounded-lg border border-[#E9ECE8] bg-white p-6 transition-colors hover:border-[#C7A77B]/60"
+                className="rounded-lg border border-[#E9ECE8] bg-white p-6 transition-all duration-200 hover:border-[#C7A77B]/60 hover:shadow-sm"
               >
                 <item.icon className="h-5 w-5 text-[#C7A77B]" />
                 <h3 className="mt-4 text-base font-semibold text-[#172B3A]">{item.title}</h3>
@@ -442,11 +450,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                   Accommodation
                 </p>
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#172B3A] sm:text-3xl">
-                  Room Categories &amp; Monthly Tariff
+                  {cfg.roomsSectionTitle || 'Room Categories & Monthly Tariff'}
                 </h2>
               </div>
               <p className="text-sm text-[#202B33]/70">
-                Live availability &amp; transparent monthly pricing.
+                {cfg.roomsSectionSubtitle || 'Live availability & transparent monthly pricing.'}
               </p>
             </div>
 
@@ -457,10 +465,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 return (
                   <div
                     key={room.sharingCapacity}
-                    className="flex flex-col overflow-hidden rounded-lg border border-[#E9ECE8] bg-[#F8F9F7]"
+                    className="flex flex-col overflow-hidden rounded-lg border border-[#E9ECE8] bg-[#F8F9F7] transition-all duration-200 hover:shadow-md"
                   >
                     <img
-                      src="/src/assets/images/hostel_room_interior_1797325656389.jpg"
+                      src={
+                        cfg.roomImages?.[String(room.sharingCapacity)] ||
+                        '/src/assets/images/hostel_room_interior_1797325656389.jpg'
+                      }
                       alt={label}
                       className="h-48 w-full object-cover"
                     />
@@ -646,7 +657,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                 <div className="flex flex-wrap gap-3 pt-2">
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`}
+                    href="https://maps.app.goo.gl/WfsFbQGYbVLVRD6d7"
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex h-10 items-center gap-2 rounded-md border border-[#E9ECE8] bg-[#F8F9F7] px-4 text-xs font-semibold text-[#172B3A] hover:bg-[#E9ECE8]"
@@ -670,22 +681,30 @@ export const HomePage: React.FC<HomePageProps> = ({
               {/* Enquiry Form */}
               <div
                 id="contact"
-                className="rounded-lg border border-[#E9ECE8] bg-[#F8F9F7] p-6 sm:p-8 lg:col-span-7"
+                className="rounded-xl border border-[#E9ECE8] bg-white p-6 shadow-sm sm:p-8 lg:col-span-7"
               >
-                <h3 className="text-lg font-semibold text-[#172B3A]">Send an Enquiry</h3>
-                <p className="mt-1 text-xs text-[#202B33]/70">
-                  We will respond with bed availability and visit timings.
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-semibold text-[#172B3A]">Send an Enquiry</h3>
+                    <p className="mt-1 text-xs text-[#202B33]/70">
+                      We will respond with bed availability and visit timings.
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#F8F9F7] px-3 py-1 text-[11px] font-medium text-[#172B3A] border border-[#E9ECE8]">
+                    Instant Email Alert
+                  </span>
+                </div>
 
-                <form onSubmit={handleEnquirySubmit} className="mt-5 space-y-4">
+                <form onSubmit={handleEnquirySubmit} className="mt-6 space-y-4">
                   {enquiryError && (
                     <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
                       {enquiryError}
                     </div>
                   )}
                   {enquirySuccess && (
-                    <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-                      {enquirySuccess}
+                    <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>{enquirySuccess}</span>
                     </div>
                   )}
 

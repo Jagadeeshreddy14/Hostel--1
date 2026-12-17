@@ -62,6 +62,7 @@ export interface WebsiteConfig {
   rulesSectionTitle: string;
   contactCardTitle: string;
   footerTagline: string;
+  roomImages?: Record<string, string>;
   sections: WebsiteSectionsVisibility;
   highlights: WebsiteHighlightItem[];
   updatedAt?: string | null;

@@ -3,6 +3,7 @@ export interface SendEmailInput {
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
 }
 
 export interface SendEmailResult {
@@ -46,16 +47,58 @@ async function getGmailAccessToken(): Promise<string> {
   return data.access_token;
 }
 
-function buildRawMimeMessage(from: string, to: string, subject: string, html: string): string {
+function wrapEmailHtml(subject: string, bodyHtml: string): string {
+  if (/<!doctype\s+html/i.test(bodyHtml)) {
+    return bodyHtml;
+  }
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /></head>
+<body style="margin:0;padding:24px;background:#F8F9F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#202B33;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E9ECE8;border-radius:10px;overflow:hidden;">
+    <tr>
+      <td style="background:#172B3A;padding:20px 24px;color:#FFFFFF;">
+        <div style="font-size:16px;font-weight:700;">Sri Srinivasa Boys Hostel</div>
+        <div style="font-size:12px;color:#C7A77B;margin-top:4px;">${subject}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px;font-size:14px;line-height:1.6;color:#202B33;">
+        ${bodyHtml}
+      </td>
+    </tr>
+    <tr>
+      <td style="background:#F8F9F7;padding:14px 24px;border-top:1px solid #E9ECE8;font-size:12px;color:#64748b;">
+        Automated notification from Sri Srinivasa Boys Hostel.
+        <div style="margin-top:8px;">
+          <a href="https://median.co/share/xlmwajp#apk" style="color:#172B3A;font-weight:600;text-decoration:underline;">
+            Download Mobile App (Android APK)
+          </a>
+        </div>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function buildRawMimeMessage(
+  from: string,
+  to: string,
+  subject: string,
+  html: string,
+  replyTo?: string
+): string {
   const encodedSubject = `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`;
   const lines = [
     `From: ${from}`,
     `To: ${to}`,
+    ...(replyTo ? [`Reply-To: ${replyTo}`] : []),
     `Subject: ${encodedSubject}`,
     'MIME-Version: 1.0',
     'Content-Type: text/html; charset=UTF-8',
     '',
-    html,
+    wrapEmailHtml(subject, html),
   ];
   return Buffer.from(lines.join('\r\n'), 'utf8').toString('base64url');
 }
@@ -77,7 +120,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   }
 
   const accessToken = await getGmailAccessToken();
-  const raw = buildRawMimeMessage(from, input.to, input.subject, input.html);
+  const raw = buildRawMimeMessage(from, input.to, input.subject, input.html, input.replyTo);
 
   const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',

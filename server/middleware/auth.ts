@@ -73,21 +73,18 @@ export function parseCookies(req: Request): Record<string, string> {
 
 export function setRefreshCookie(req: Request, res: Response, rawToken: string, maxAgeMs: number): void {
   const isHttps =
-    req.secure ||
-    req.headers['x-forwarded-proto'] === 'https' ||
-    process.env.NODE_ENV === 'production';
+    req.secure || req.headers['x-forwarded-proto'] === 'https';
 
   const parts = [
     `${REFRESH_COOKIE_NAME}=${encodeURIComponent(rawToken)}`,
     'Path=/api/auth',
     'HttpOnly',
+    'SameSite=Lax',
     `Max-Age=${Math.floor(maxAgeMs / 1000)}`,
   ];
 
   if (isHttps) {
-    parts.push('Secure', 'SameSite=None', 'Partitioned');
-  } else {
-    parts.push('SameSite=Lax');
+    parts.push('Secure');
   }
 
   res.setHeader('Set-Cookie', parts.join('; '));

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Home, Layers } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AuthBrandPanel, type BrandPanelVariant } from './AuthBrandPanel';
@@ -21,6 +22,20 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
   children,
 }) => {
   const navigate = useNavigate();
+  const { data: overview } = useQuery({
+    queryKey: ['public-hostel-overview'],
+    queryFn: async () => {
+      const res = await fetch('/api/public/hostel-overview');
+      if (!res.ok) return null;
+      return res.json() as Promise<{ hostel?: { name?: string; area?: string; city?: string } }>;
+    },
+    staleTime: 30_000,
+  });
+  const pgName = overview?.hostel?.name || 'Sri Srinivasa Boys Hostel';
+  const pgLocation =
+    overview?.hostel?.area && overview?.hostel?.city
+      ? `${overview.hostel.area}, ${overview.hostel.city}`
+      : 'Dilsukhnagar, Hyderabad';
 
   return (
     <div className="relative min-h-screen flex flex-col justify-between overflow-x-hidden bg-[#EEF4FB] text-slate-900">
@@ -46,16 +61,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
         </button>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {onOpenBlueprint && (
-            <button
-              type="button"
-              onClick={onOpenBlueprint}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#0A2558] transition-colors whitespace-nowrap shrink-0"
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Architecture</span>
-            </button>
-          )}
+
           {showNavModeSwitch && (
             <div className="flex items-center gap-1 text-xs">
               <button
@@ -87,9 +93,9 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
                 <HostelBrandCrest size="sm" />
                 <div className="text-left">
                   <div className="text-sm font-bold leading-tight text-[#0A2558]">
-                    Sri Srinivasa Boys Hostel
+                    {pgName}
                   </div>
-                  <div className="text-[11px] text-slate-500">Dilsukhnagar, Hyderabad</div>
+                  <div className="text-[11px] text-slate-500">{pgLocation}</div>
                 </div>
               </div>
 

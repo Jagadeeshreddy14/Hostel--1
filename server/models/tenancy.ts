@@ -342,3 +342,21 @@ export const Organization =
 export const Hostel = mongoose.models.Hostel || mongoose.model('Hostel', HostelSchema);
 export const Role = mongoose.models.Role || mongoose.model('Role', RoleSchema);
 export const User = mongoose.models.User || mongoose.model('User', UserSchema);
+
+const EnquirySchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    email: { type: String, default: '', trim: true, lowercase: true },
+    sharing: { type: String, default: '', trim: true },
+    message: { type: String, default: '', trim: true },
+    status: { type: String, enum: ['NEW', 'REPLIED'], default: 'NEW' },
+    adminReply: { type: String, default: '', trim: true },
+    repliedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+export type EnquiryDoc = InferSchemaType<typeof EnquirySchema>;
+export const Enquiry =
+  mongoose.models.Enquiry || mongoose.model('Enquiry', EnquirySchema);

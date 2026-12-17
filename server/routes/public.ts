@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { requireAuth } from '../middleware/auth.ts';
 import { sendEmail } from '../services/emailService.ts';
+import { sendMonthlyRentReminders } from '../services/rentReminderService.ts';
+import { Enquiry } from '../models/index.ts';
 import { isMongoConnected } from '../db/connection.ts';
 import {
   Bed,
@@ -214,27 +217,97 @@ router.post('/public/enquiry', async (req, res) => {
   }
 
   const { name, phone, email, sharing, message } = parsed.data;
-  const adminEmail = process.env.EMAIL_FROM?.trim();
+  await Enquiry.create({
+    name,
+    phone,
+    email: email || '',
+    sharing: sharing || '',
+    message: message || '',
+  }).catch(() => undefined);
+
+  const adminEmail = (process.env.ADMIN_EMAIL || process.env.EMAIL_FROM || '').trim();
 
   if (adminEmail) {
     await sendEmail({
       to: adminEmail,
+      replyTo: email || undefined,
       subject: `New Hostel Enquiry — ${name}`,
-      html: `<p><strong>New Hostel Enquiry Received</strong></p>
-        <ul>
-          <li><strong>Name:</strong> ${name}</li>
-          <li><strong>Mobile:</strong> ${phone}</li>
-          ${email ? `<li><strong>Email:</strong> ${email}</li>` : ''}
-          ${sharing ? `<li><strong>Preferred Sharing:</strong> ${sharing}</li>` : ''}
-          ${message ? `<li><strong>Message:</strong> ${message}</li>` : ''}
-        </ul>`,
-    }).catch(() => undefined);
+      html: `<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#F8F9F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#202B33;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E9ECE8;border-radius:10px;overflow:hidden;">
+    <tr>
+      <td style="background:#172B3A;padding:20px 24px;color:#FFFFFF;">
+        <div style="font-size:16px;font-weight:700;">New Hostel Enquiry</div>
+        <div style="font-size:12px;color:#C7A77B;margin-top:4px;">Submitted from Hostel Website</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.6;">
+          <tr><td style="padding:6px 0;color:#64748b;width:140px;">Full Name</td><td style="padding:6px 0;font-weight:600;color:#172B3A;">${name}</td></tr>
+          <tr><td style="padding:6px 0;color:#64748b;">Mobile Number</td><td style="padding:6px 0;font-weight:600;color:#172B3A;"><a href="tel:${phone}" style="color:#172B3A;text-decoration:none;">${phone}</a></td></tr>
+          ${email ? `<tr><td style="padding:6px 0;color:#64748b;">Email</td><td style="padding:6px 0;color:#172B3A;">${email}</td></tr>` : ''}
+          ${sharing ? `<tr><td style="padding:6px 0;color:#64748b;">Preferred Sharing</td><td style="padding:6px 0;color:#172B3A;">${sharing}</td></tr>` : ''}
+          ${message ? `<tr><td style="padding:10px 0 0;color:#64748b;vertical-align:top;">Message</td><td style="padding:10px 0 0;color:#202B33;">${message}</td></tr>` : ''}
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`,
+    }).catch((err) => {
+      console.error('[Enquiry Email Error]', err);
+    });
   }
 
   res.status(201).json({
     ok: true,
     message: 'Thank you! Your enquiry has been submitted. Our team will contact you shortly.',
   });
+});
+
+router.get('/enquiries', requireAuth, async (_req, res) => {
+  const list = await Enquiry.find().sort({ createdAt: -1 }).limit(100).lean();
+  res.json({ enquiries: list });
+});
+
+router.post('/enquiries/:id/reply', requireAuth, async (req, res) => {
+  const replyText = typeof req.body?.reply === 'string' ? req.body.reply.trim() : '';
+  if (!replyText) {
+    res.status(400).json({ error: 'Reply message is required.' });
+    return;
+  }
+
+  const enquiry = await Enquiry.findById(req.params.id);
+  if (!enquiry) {
+    res.status(404).json({ error: 'Enquiry not found.' });
+    return;
+  }
+
+  enquiry.adminReply = replyText;
+  enquiry.status = 'REPLIED';
+  enquiry.repliedAt = new Date();
+  await enquiry.save();
+
+  if (enquiry.email) {
+    await sendEmail({
+      to: enquiry.email,
+      subject: `Reply to your Hostel Enquiry — Sri Srinivasa Boys Hostel`,
+      html: `<p>Hello <strong>${enquiry.name}</strong>,</p>
+        <p>${replyText}</p>
+        <p style="margin-top:16px;font-size:12px;color:#64748b;">Regards,<br/>Hostel Administration</p>`,
+    }).catch((err) => {
+      console.error('[Enquiry Reply Email Error]', err);
+    });
+  }
+
+  res.json({ ok: true, enquiry });
+});
+
+router.post('/rent-reminders/run', requireAuth, async (_req, res) => {
+  const result = await sendMonthlyRentReminders();
+  res.json({ ok: true, ...result });
 });
 
 export default router;

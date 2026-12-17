@@ -37,6 +37,7 @@ import { RentConfigurationPage } from './pages/RentConfigurationPage';
 import { PaymentSettingsPage } from './pages/PaymentSettingsPage';
 import { HostelPoliciesPage } from './pages/HostelPoliciesPage';
 import { BackupsPage, SyncCenterPage } from './pages/SyncAndBackupPages';
+import { EnquiriesPage } from './pages/EnquiriesPage';
 import { WebsiteEditorPage } from './pages/WebsiteEditorPage';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 
@@ -277,6 +278,14 @@ const AuthenticatedApp: React.FC = () => {
             <RequirePermission permission="hostel:configure">
               <HostelProfilePage />
             </RequirePermission>
+          }
+        />
+        <Route
+          path="/enquiries"
+          element={
+            <RequireAdminDashboard>
+              <EnquiriesPage />
+            </RequireAdminDashboard>
           }
         />
         <Route

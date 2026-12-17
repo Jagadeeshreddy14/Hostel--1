@@ -124,6 +124,7 @@ export const WebsiteEditorPage: React.FC = () => {
       bentoSectionTitle: draft.bentoSectionTitle,
       roomsSectionTitle: draft.roomsSectionTitle,
       roomsSectionSubtitle: draft.roomsSectionSubtitle,
+      roomImages: draft.roomImages,
       facilitiesSectionTitle: draft.facilitiesSectionTitle,
       facilitiesSectionSubtitle: draft.facilitiesSectionSubtitle,
       phonePeSectionTitle: draft.phonePeSectionTitle,
@@ -840,6 +841,32 @@ export const WebsiteEditorPage: React.FC = () => {
                       updateDraft((prev) => ({ ...prev, roomsSectionTitle: e.target.value }))
                     }
                   />
+                </div>
+                <div className="sm:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-slate-100">
+                  {[
+                    { key: '1', label: 'Single Sharing Image URL' },
+                    { key: '2', label: 'Two Sharing Image URL' },
+                    { key: '3', label: 'Three Sharing Image URL' },
+                    { key: '4', label: 'Four Sharing Image URL' },
+                  ].map((item) => (
+                    <div key={item.key}>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        {item.label}
+                      </label>
+                      <input
+                        type="url"
+                        value={draft.roomImages?.[item.key] || ''}
+                        onChange={(e) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            roomImages: { ...(prev.roomImages || {}), [item.key]: e.target.value },
+                          }))
+                        }
+                        placeholder="/src/assets/images/hostel_room_interior_1797325656389.jpg"
+                        className="h-9 w-full rounded-md border border-slate-200 px-3 text-xs"
+                      />
+                    </div>
+                  ))}
                 </div>
                 <div>
                   <label className="text-xs font-medium text-[#082B59]">
