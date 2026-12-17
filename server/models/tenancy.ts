@@ -343,6 +343,24 @@ export const Hostel = mongoose.models.Hostel || mongoose.model('Hostel', HostelS
 export const Role = mongoose.models.Role || mongoose.model('Role', RoleSchema);
 export const User = mongoose.models.User || mongoose.model('User', UserSchema);
 
+const EmailOtpSchema = new Schema(
+  {
+    email: { type: String, required: true, trim: true, lowercase: true, index: true },
+    purpose: { type: String, required: true, enum: ['REGISTER', 'LOGIN'], index: true },
+    otpHash: { type: String, required: true },
+    attempts: { type: Number, default: 0, min: 0 },
+    expiresAt: { type: Date, required: true, index: true },
+    consumedAt: { type: Date, default: null },
+    lastSentAt: { type: Date, required: true },
+    ipAddress: { type: String, default: '' },
+  },
+  { timestamps: true }
+);
+
+export type EmailOtpDoc = InferSchemaType<typeof EmailOtpSchema>;
+export const EmailOtp =
+  mongoose.models.EmailOtp || mongoose.model('EmailOtp', EmailOtpSchema);
+
 const EnquirySchema = new Schema(
   {
     name: { type: String, required: true, trim: true },

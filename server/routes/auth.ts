@@ -35,6 +35,8 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
 import { recordAuditLog } from '../services/audit.ts';
+import { sendEmail } from '../services/emailService.ts';
+import { EmailOtp } from '../models/index.ts';
 import { isMongoConfigured, isMongoConnected } from '../db/connection.ts';
 
 const router = Router();
@@ -1119,5 +1121,208 @@ router.get('/me', requireDatabase, requireAuth, async (req: AuthenticatedRequest
     res.status(500).json({ error: 'Failed to load profile.' });
   }
 });
+
+const RequestLoginOtpSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+});
+
+const VerifyLoginOtpSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP'),
+  deviceId: z.string().trim().min(4).max(120).optional(),
+  deviceName: z.string().trim().min(2).max(140).optional(),
+  deviceType: DeviceTypeEnum.optional(),
+});
+
+router.post(
+  '/otp/request-login',
+  authLimiter,
+  requireDatabase,
+  validateBody(RequestLoginOtpSchema),
+  async (req, res) => {
+    try {
+      const email = req.body.email.trim().toLowerCase();
+      const user = (await User.findOne({ email }).lean()) as
+        | { name?: string; approvalStatus?: string; isActive?: boolean }
+        | null;
+
+      if (!user) {
+        res.status(404).json({ error: 'No account found with this email address.' });
+        return;
+      }
+      if (user.approvalStatus === 'REJECTED') {
+        res.status(403).json({ error: 'Your account application was rejected.' });
+        return;
+      }
+      if (user.approvalStatus === 'PENDING') {
+        res.status(403).json({ error: 'Your account is pending admin approval.' });
+        return;
+      }
+      if (!user.isActive) {
+        res.status(403).json({ error: 'Your account is currently suspended.' });
+        return;
+      }
+
+      const now = new Date();
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const secret = process.env.OTP_SECRET || process.env.JWT_ACCESS_SECRET || 'hms-email-otp-secret';
+      const otpHash = crypto
+        .createHmac('sha256', secret)
+        .update(`${email}:LOGIN:${otp}`)
+        .digest('hex');
+
+      await EmailOtp.updateMany(
+        { email, purpose: 'LOGIN', consumedAt: null },
+        { $set: { consumedAt: now } }
+      );
+      await EmailOtp.create({
+        email,
+        purpose: 'LOGIN',
+        otpHash,
+        attempts: 0,
+        expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
+        consumedAt: null,
+        lastSentAt: now,
+        ipAddress: req.ip || '',
+      });
+
+      await sendEmail({
+        to: email,
+        subject: 'Your Sign-In OTP — Sri Srinivasa Boys Hostel',
+        html: `<p>Hello <strong>${user.name || 'Resident'}</strong>,</p>
+          <p>Use the 6-digit verification code below to sign in:</p>
+          <div style="margin:18px 0;padding:16px;background:#F8F9F7;border:1px solid #E9ECE8;border-radius:8px;text-align:center;font-size:28px;font-weight:700;letter-spacing:8px;color:#172B3A;">
+            ${otp}
+          </div>
+          <p style="font-size:12px;color:#64748b;">This code expires in 5 minutes.</p>`,
+      });
+
+      res.json({
+        ok: true,
+        message: 'A 6-digit login OTP has been sent to your email.',
+        cooldownSeconds: 45,
+        expiresInSeconds: 300,
+      });
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      res.status(500).json({ error: e.message || 'Failed to send login OTP.' });
+    }
+  }
+);
+
+router.post(
+  '/otp/verify-login',
+  authLimiter,
+  requireDatabase,
+  validateBody(VerifyLoginOtpSchema),
+  async (req, res) => {
+    try {
+      const email = req.body.email.trim().toLowerCase();
+      const record = await EmailOtp.findOne({
+        email,
+        purpose: 'LOGIN',
+        consumedAt: null,
+      }).sort({ createdAt: -1 });
+
+      if (!record) {
+        res.status(400).json({ error: 'No active OTP found. Please request a new OTP.' });
+        return;
+      }
+      if (new Date() > new Date(record.expiresAt)) {
+        record.consumedAt = new Date();
+        await record.save();
+        res.status(400).json({ error: 'OTP has expired. Please request a new OTP.' });
+        return;
+      }
+
+      const secret = process.env.OTP_SECRET || process.env.JWT_ACCESS_SECRET || 'hms-email-otp-secret';
+      const candidateHash = crypto
+        .createHmac('sha256', secret)
+        .update(`${email}:LOGIN:${req.body.otp.trim()}`)
+        .digest('hex');
+
+      const a = Buffer.from(record.otpHash, 'hex');
+      const b = Buffer.from(candidateHash, 'hex');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        record.attempts += 1;
+        if (record.attempts >= 5) record.consumedAt = new Date();
+        await record.save();
+        res.status(400).json({ error: 'Invalid OTP.' });
+        return;
+      }
+
+      record.consumedAt = new Date();
+      await record.save();
+
+      const user = await User.findOne({ email });
+      if (!user || !user.isActive || user.approvalStatus !== 'APPROVED') {
+        res.status(403).json({ error: 'Account is not active or approved.' });
+        return;
+      }
+
+      user.emailVerified = true;
+      user.lastLoginAt = new Date();
+      await user.save();
+
+      const hostel = await Hostel.findById(user.primaryHostelId).lean();
+      const deviceId = req.body.deviceId || `web-${crypto.randomUUID()}`;
+      const deviceName = req.body.deviceName || 'Web Browser';
+      const deviceType = req.body.deviceType || 'WEB';
+
+      await Device.findOneAndUpdate(
+        { userId: user._id, deviceId },
+        {
+          $set: {
+            organizationId: user.organizationId,
+            hostelId: user.primaryHostelId,
+            deviceName,
+            deviceType,
+            lastSeenAt: new Date(),
+            isRevoked: false,
+          },
+        },
+        { upsert: true, new: true }
+      );
+
+      const refreshToken = crypto.randomBytes(48).toString('hex');
+      const refreshTokenHash = hashOpaqueToken(refreshToken);
+      const expiresAt = new Date(Date.now() + REFRESH_TTL_MS);
+
+      const session = await Session.create({
+        userId: user._id,
+        organizationId: user.organizationId,
+        hostelId: user.primaryHostelId,
+        deviceId,
+        refreshTokenHash,
+        expiresAt,
+        ipAddress: req.ip || '',
+        userAgent: req.headers['user-agent'] || '',
+      });
+
+      const accessToken = signAccessToken({
+        userId: String(user._id),
+        sessionId: String(session._id),
+        organizationId: String(user.organizationId),
+        role: user.role as UserRoleType,
+        deviceId,
+      });
+
+      setRefreshCookie(req, res, refreshToken, REFRESH_TTL_MS);
+
+      res.json({
+        accessToken,
+        expiresIn: ACCESS_EXPIRES_SECONDS,
+        user: buildUserResponse(
+          user as unknown as Parameters<typeof buildUserResponse>[0],
+          hostel as { _id?: unknown; name?: string; location?: string } | null,
+          deviceId
+        ),
+      });
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      res.status(500).json({ error: e.message || 'Failed to verify login OTP.' });
+    }
+  }
+);
 
 export default router;
