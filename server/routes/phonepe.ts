@@ -543,6 +543,27 @@ router.post(
         }
       }
 
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const recentPayment = await PaymentGatewayTransaction.findOne({
+        residentId: payload.residentId,
+        hostelId,
+        status: { $in: ['COMPLETED', 'SUCCESS'] },
+        createdAt: { $gte: thirtyDaysAgo },
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (recentPayment) {
+        const nextAllowed = new Date(
+          new Date((recentPayment as { createdAt: Date }).createdAt).getTime() +
+            30 * 24 * 60 * 60 * 1000
+        );
+        res.status(409).json({
+          error: `Only one payment is allowed per 30 days. Next payment allowed after ${nextAllowed.toLocaleDateString()}.`,
+        });
+        return;
+      }
+
       const [resident, hostel, paymentSettings] = await Promise.all([
         Resident.findOne({ _id: payload.residentId, hostelId }).lean(),
         Hostel.findById(hostelId).select('name upiId upiDisplayName').lean(),
@@ -820,6 +841,27 @@ router.post(
         }
       }
 
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const recentPayment = await PaymentGatewayTransaction.findOne({
+        residentId: payload.residentId,
+        hostelId,
+        status: { $in: ['COMPLETED', 'SUCCESS'] },
+        createdAt: { $gte: thirtyDaysAgo },
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (recentPayment) {
+        const nextAllowed = new Date(
+          new Date((recentPayment as { createdAt: Date }).createdAt).getTime() +
+            30 * 24 * 60 * 60 * 1000
+        );
+        res.status(409).json({
+          error: `Only one payment is allowed per 30 days. Next payment allowed after ${nextAllowed.toLocaleDateString()}.`,
+        });
+        return;
+      }
+
       if (tx.status === 'COMPLETED' && tx.paymentId) {
         const existingPay = await Payment.findById(tx.paymentId).lean();
         res.json({
@@ -927,6 +969,27 @@ router.post(
           });
           return;
         }
+      }
+
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const recentPayment = await PaymentGatewayTransaction.findOne({
+        residentId: payload.residentId,
+        hostelId,
+        status: { $in: ['COMPLETED', 'SUCCESS'] },
+        createdAt: { $gte: thirtyDaysAgo },
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (recentPayment) {
+        const nextAllowed = new Date(
+          new Date((recentPayment as { createdAt: Date }).createdAt).getTime() +
+            30 * 24 * 60 * 60 * 1000
+        );
+        res.status(409).json({
+          error: `Only one payment is allowed per 30 days. Next payment allowed after ${nextAllowed.toLocaleDateString()}.`,
+        });
+        return;
       }
 
       if (tx.status === 'FAILED' || tx.status === 'EXPIRED' || tx.expiresAt.getTime() < Date.now()) {
@@ -1152,6 +1215,27 @@ router.get(
           });
           return;
         }
+      }
+
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const recentPayment = await PaymentGatewayTransaction.findOne({
+        residentId: payload.residentId,
+        hostelId,
+        status: { $in: ['COMPLETED', 'SUCCESS'] },
+        createdAt: { $gte: thirtyDaysAgo },
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (recentPayment) {
+        const nextAllowed = new Date(
+          new Date((recentPayment as { createdAt: Date }).createdAt).getTime() +
+            30 * 24 * 60 * 60 * 1000
+        );
+        res.status(409).json({
+          error: `Only one payment is allowed per 30 days. Next payment allowed after ${nextAllowed.toLocaleDateString()}.`,
+        });
+        return;
       }
 
       const payment = tx.paymentId ? await Payment.findById(tx.paymentId).lean() : null;
