@@ -3,7 +3,7 @@ services:
     name: hostel-hms
     runtime: node
     plan: free
-    buildCommand: npm install --legacy-peer-deps --ignore-scripts && npm run build
+    buildCommand: rm -f package-lock.json && npm install --legacy-peer-deps --ignore-scripts && npm run build
     startCommand: npm run start
     envVars:
       - key: NODE_ENV
