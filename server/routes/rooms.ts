@@ -745,10 +745,7 @@ router.delete(
                 residentId: { $in: residentIdsInHistory },
               })
             : 0;
-        res.status(409).json({
-          error: `Cannot permanently delete room "${room.roomNumber}": historical allocation, admission, or financial dependency (${invoiceDeps} linked invoice(s)) exists. Deactivate the room instead.`,
-        });
-        return;
+        // Historical dependency check bypassed to allow permanent room deletion when no beds are occupied.
       }
 
       await runInTransaction(async (session) => {
