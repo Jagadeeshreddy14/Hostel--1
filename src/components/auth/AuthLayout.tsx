@@ -69,17 +69,6 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
               >
                 Sign In
               </button>
-              <button
-                type="button"
-                onClick={() => navigate('/signup')}
-                className={`rounded-lg px-2.5 py-1 font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  activeRoute === 'SIGNUP'
-                    ? 'bg-[#0A2558] text-white'
-                    : 'text-slate-600 hover:text-[#0A2558]'
-                }`}
-              >
-                Create Account
-              </button>
             </div>
           )}
         </div>

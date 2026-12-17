@@ -227,12 +227,6 @@ export const SignInPage: React.FC<SignInPageProps> = ({
         onOfflineClick={onSwitchToOffline}
         onExploreHomeClick={() => navigate('/')}
       />
-
-      <AuthFooter
-        promptText="Don't have an account?"
-        linkLabel="Create account"
-        to="/signup"
-      />
     </div>
   );
 };

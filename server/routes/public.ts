@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { z } from 'zod';
+import { sendEmail } from '../services/emailService.ts';
 import { isMongoConnected } from '../db/connection.ts';
 import {
   Bed,
@@ -191,6 +193,48 @@ router.get('/public/hostel-overview', async (_req, res) => {
   } catch {
     res.json(FALLBACK_OVERVIEW);
   }
+});
+
+const EnquirySchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name').max(120),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
+  email: z.string().trim().email('Enter a valid email address').optional().or(z.literal('')),
+  sharing: z.string().trim().max(80).optional(),
+  message: z.string().trim().max(1000).optional(),
+});
+
+router.post('/public/enquiry', async (req, res) => {
+  const parsed = EnquirySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid enquiry details.' });
+    return;
+  }
+
+  const { name, phone, email, sharing, message } = parsed.data;
+  const adminEmail = process.env.EMAIL_FROM?.trim();
+
+  if (adminEmail) {
+    await sendEmail({
+      to: adminEmail,
+      subject: `New Hostel Enquiry — ${name}`,
+      html: `<p><strong>New Hostel Enquiry Received</strong></p>
+        <ul>
+          <li><strong>Name:</strong> ${name}</li>
+          <li><strong>Mobile:</strong> ${phone}</li>
+          ${email ? `<li><strong>Email:</strong> ${email}</li>` : ''}
+          ${sharing ? `<li><strong>Preferred Sharing:</strong> ${sharing}</li>` : ''}
+          ${message ? `<li><strong>Message:</strong> ${message}</li>` : ''}
+        </ul>`,
+    }).catch(() => undefined);
+  }
+
+  res.status(201).json({
+    ok: true,
+    message: 'Thank you! Your enquiry has been submitted. Our team will contact you shortly.',
+  });
 });
 
 export default router;
