@@ -517,18 +517,26 @@ export const HomePage: React.FC<HomePageProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              const total = Math.max(
+                                room.capacity || 0,
+                                room.sharingCapacity || 0,
+                                room.availableBeds || 0,
+                                1
+                              );
+                              const sharingLabel =
+                                SHARING_LABELS[total] || `${total} Sharing`;
                               setSelectedRoomModal({
-                                sharingCapacity: room.sharingCapacity,
-                                label,
+                                sharingCapacity: total,
+                                label: `Room ${room.roomNumber} · ${sharingLabel}`,
                                 monthlyRent: room.monthlyRent,
                                 availableBeds: room.availableBeds,
-                                totalBeds: room.totalBeds,
+                                totalBeds: total,
                                 imageSrc:
-                                  cfg.roomImages?.[String(room.sharingCapacity)] ||
+                                  cfg.roomImages?.[String(total)] ||
                                   '/src/assets/images/hostel_room_interior_1797325656389.jpg',
-                              })
-                            }
+                              });
+                            }}
                             className="inline-flex h-9 items-center justify-center rounded-md border border-[#E9ECE8] px-3 text-xs font-semibold text-[#172B3A] hover:bg-[#F8F9F7]"
                           >
                             View Details
@@ -838,9 +846,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                         <option value="Three Sharing">Three Sharing</option>
                         <option value="Four Sharing">Four Sharing</option>
                         {uploadedRooms.map((r) => {
-                          const sLabel =
-                            SHARING_LABELS[r.sharingCapacity] || `${r.sharingCapacity} Sharing`;
-                          const val = `Room ${r.roomNumber} (${sLabel})`;
+                          const total = Math.max(
+                            r.capacity || 0,
+                            r.sharingCapacity || 0,
+                            r.availableBeds || 0,
+                            1
+                          );
+                          const free = r.availableBeds ?? 0;
+                          const booked = Math.max(0, total - free);
+                          const sLabel = SHARING_LABELS[total] || `${total} Sharing`;
+                          const val = `Room ${r.roomNumber} · ${sLabel} (${free} Free / ${booked} Booked)`;
                           return (
                             <option key={r.id} value={val}>
                               {val}

@@ -111,10 +111,10 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
         <Card>
           <CardContent className="p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-[#5E6C84]">
-              Reserved / Maint.
+              Maintenance Beds
             </p>
             <p className="mt-1 text-2xl font-bold text-amber-700 tabular-nums">
-              {s.reservedBeds} / {s.maintenanceBeds}
+              {s.maintenanceBeds}
             </p>
             <p className="mt-0.5 text-[11px] text-[#5E6C84] tabular-nums">
               {s.inactiveBeds} inactive beds
@@ -160,7 +160,6 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Bar dataKey="occupiedBeds" name="Occupied" fill="#082B59" radius={[6, 6, 0, 0]} />
                   <Bar dataKey="availableBeds" name="Available" fill="#16A36A" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="reservedBeds" name="Reserved" fill="#D97706" radius={[6, 6, 0, 0]} />
                   <Bar dataKey="maintenanceBeds" name="Maintenance" fill="#EA580C" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -209,7 +208,6 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
                     <TableHead>Total Beds</TableHead>
                     <TableHead>Occupied</TableHead>
                     <TableHead>Available</TableHead>
-                    <TableHead>Reserved</TableHead>
                     <TableHead>Maintenance</TableHead>
                     <TableHead className="text-right">Occupancy</TableHead>
                   </TableRow>
@@ -224,7 +222,7 @@ export const RoomOccupancyDashboard: React.FC<Props> = ({ data, isLoading }) => 
                       <TableCell className="tabular-nums text-[#16A36A] font-semibold">
                         {b.availableBeds}
                       </TableCell>
-                      <TableCell className="tabular-nums">{b.reservedBeds}</TableCell>
+
                       <TableCell className="tabular-nums">{b.maintenanceBeds}</TableCell>
                       <TableCell className="text-right tabular-nums font-bold text-[#082B59]">
                         {b.occupancyPercentage}%
