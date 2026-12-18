@@ -220,10 +220,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   return (
-    <div
-      className="min-h-screen scroll-smooth bg-[#F8F9F7] text-[#202B33] antialiased"
-      style={{ fontFamily: "'Inter', 'Manrope', system-ui, sans-serif" }}
-    >
+    <div className="min-h-screen overflow-x-hidden scroll-smooth bg-[#F8F9F7] font-sans text-[#202B33] antialiased">
       {/* A. Navigation Bar */}
       <header
         className={`${
@@ -251,7 +248,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               <a
                 key={item.href}
                 href={embeddedPreview ? undefined : item.href}
-                onClick={(e) => embeddedPreview && e.preventDefault()}
+                onClick={(e) => {
+                if (embeddedPreview) e.preventDefault();
+              }}
                 className="transition-colors hover:text-[#172B3A]"
               >
                 {item.label}
@@ -276,7 +275,9 @@ export const HomePage: React.FC<HomePageProps> = ({
               ))}
             <a
               href={embeddedPreview ? undefined : '#contact'}
-              onClick={(e) => embeddedPreview && e.preventDefault()}
+              onClick={(e) => {
+                if (embeddedPreview) e.preventDefault();
+              }}
               className="hidden sm:inline-flex h-9 items-center justify-center rounded-md bg-[#172B3A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1f3a4e]"
             >
               Enquire Now
@@ -519,7 +520,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                             type="button"
                             onClick={() => {
                               const total = Math.max(
-                                room.capacity || 0,
+                                room.totalBeds || 0,
                                 room.sharingCapacity || 0,
                                 room.availableBeds || 0,
                                 1
@@ -847,7 +848,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         <option value="Four Sharing">Four Sharing</option>
                         {uploadedRooms.map((r) => {
                           const total = Math.max(
-                            r.capacity || 0,
+                            r.totalBeds || 0,
                             r.sharingCapacity || 0,
                             r.availableBeds || 0,
                             1
@@ -857,7 +858,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           const sLabel = SHARING_LABELS[total] || `${total} Sharing`;
                           const val = `Room ${r.roomNumber} · ${sLabel} (${free} Free / ${booked} Booked)`;
                           return (
-                            <option key={r.id} value={val}>
+                            <option key={r._id} value={val}>
                               {val}
                             </option>
                           );
