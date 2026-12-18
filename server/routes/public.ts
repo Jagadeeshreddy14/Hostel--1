@@ -131,29 +131,65 @@ router.get('/public/hostel-overview', async (_req, res) => {
     }
 
     const hostelId = hostel._id;
-    const [totalRooms, totalBeds, availableBeds, rentPlans, facilities, policies, paymentSettings] =
-      await Promise.all([
-        Room.countDocuments({ hostelId, status: { $ne: 'INACTIVE' } }),
-        Bed.countDocuments({ hostelId, status: { $ne: 'INACTIVE' } }),
-        Bed.countDocuments({ hostelId, status: { $in: [...AVAILABLE_BED_STATUSES] } }),
-        RentPlan.find({ hostelId, status: 'ACTIVE' })
-          .select('roomTypeLabel sharingType monthlyRent securityDeposit rentDueDay')
-          .sort({ sharingType: 1, monthlyRent: 1 })
-          .lean(),
-        Facility.find({ hostelId, status: 'AVAILABLE' })
-          .select('name category description')
-          .sort({ name: 1 })
-          .limit(12)
-          .lean(),
-        HostelPolicy.find({ hostelId, status: 'PUBLISHED' })
-          .select('category title content noticePeriodDays')
-          .sort({ updatedAt: -1 })
-          .limit(6)
-          .lean(),
-        PaymentSettings.findOne({ hostelId })
-          .select('upiId acceptedPaymentMethods')
-          .lean(),
-      ]);
+    const [
+      totalRooms,
+      totalBeds,
+      availableBeds,
+      rentPlans,
+      facilities,
+      policies,
+      paymentSettings,
+      uploadedRoomDocs,
+    ] = await Promise.all([
+      Room.countDocuments({ hostelId, status: { $ne: 'INACTIVE' } }),
+      Bed.countDocuments({ hostelId, status: { $ne: 'INACTIVE' } }),
+      Bed.countDocuments({ hostelId, status: { $in: [...AVAILABLE_BED_STATUSES] } }),
+      RentPlan.find({ hostelId, status: 'ACTIVE' })
+        .select('roomTypeLabel sharingType monthlyRent securityDeposit rentDueDay')
+        .sort({ sharingType: 1, monthlyRent: 1 })
+        .lean(),
+      Facility.find({ hostelId, status: 'AVAILABLE' })
+        .select('name category description')
+        .sort({ name: 1 })
+        .limit(12)
+        .lean(),
+      HostelPolicy.find({ hostelId, status: 'PUBLISHED' })
+        .select('category title content noticePeriodDays')
+        .sort({ updatedAt: -1 })
+        .limit(6)
+        .lean(),
+      PaymentSettings.findOne({ hostelId })
+        .select('upiId acceptedPaymentMethods')
+        .lean(),
+      Room.find({
+        hostelId,
+        status: { $ne: 'INACTIVE' },
+      })
+        .select('roomNumber roomName roomType sharingCapacity monthlyRent totalBeds photographs attachedBathroom')
+        .sort({ roomNumber: 1 })
+        .lean(),
+    ]);
+
+    const uploadedRooms = await Promise.all(
+      uploadedRoomDocs.map(async (r: any) => {
+        const avail = await Bed.countDocuments({
+          roomId: r._id,
+          status: { $in: [...AVAILABLE_BED_STATUSES] },
+        });
+        return {
+          _id: String(r._id),
+          roomNumber: r.roomNumber,
+          roomName: r.roomName || '',
+          roomType: r.roomType || 'THREE_SHARING',
+          sharingCapacity: Number(r.sharingCapacity || 1),
+          monthlyRent: Number(r.monthlyRent || 0),
+          totalBeds: Number(r.totalBeds || r.sharingCapacity || 1),
+          availableBeds: avail,
+          photographs: Array.isArray(r.photographs) ? r.photographs : [],
+          attachedBathroom: Boolean(r.attachedBathroom),
+        };
+      })
+    );
 
     const plansToShow = rentPlans.length > 0 ? rentPlans : FALLBACK_OVERVIEW.rentPlans;
     const startingRent = Math.min(...plansToShow.map((p) => Number(p.monthlyRent || 0)).filter((v) => v > 0));
@@ -175,12 +211,13 @@ router.get('/public/hostel-overview', async (_req, res) => {
         capacity: hostel.capacity || 150,
       },
       stats: {
-        totalRooms: totalRooms || FALLBACK_OVERVIEW.stats.totalRooms,
-        totalBeds: totalBeds || hostel.capacity || FALLBACK_OVERVIEW.stats.totalBeds,
+        totalRooms,
+        totalBeds,
         availableBeds,
-        startingRent: Number.isFinite(startingRent) ? startingRent : FALLBACK_OVERVIEW.stats.startingRent,
+        startingRent: Number.isFinite(startingRent) ? startingRent : 0,
       },
       rentPlans: plansToShow,
+      rooms: uploadedRooms,
       facilities: facilities.length > 0 ? facilities : FALLBACK_OVERVIEW.facilities,
       policies: policies.length > 0 ? policies : FALLBACK_OVERVIEW.policies,
       paymentCapabilities: {

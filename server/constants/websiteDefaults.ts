@@ -59,6 +59,23 @@ export interface WebsiteConfig {
   rulesSectionTitle: string;
   contactCardTitle: string;
   footerTagline: string;
+  heroImage?: string;
+  aboutImage?: string;
+  mobileAppLabel?: string;
+  mobileAppUrl?: string;
+  highlightsEyebrow?: string;
+  roomsEyebrow?: string;
+  facilitiesEyebrow?: string;
+  aboutEyebrow?: string;
+  galleryEyebrow?: string;
+  gallerySectionTitle?: string;
+  locationEyebrow?: string;
+  googleMapsUrl?: string;
+  enquiryFormTitle?: string;
+  enquiryFormSubtitle?: string;
+  facilityCards?: Array<{ label: string }>;
+  galleryImages?: Array<{ src: string; title: string; category: string }>;
+  roomImages?: Record<string, string>;
   sections: {
     showAnnouncement: boolean;
     showMetricsBar: boolean;
@@ -108,6 +125,47 @@ export const DEFAULT_WEBSITE_CONFIG: WebsiteConfig = {
   rulesSectionTitle: '04. Hostel Guidelines & Office Timings',
   contactCardTitle: 'Visit or Contact Reception',
   footerTagline: 'Verified hostel accommodation with instant digital rent receipts.',
+  heroImage: '/src/assets/images/hostel_banner_hero.jpg',
+  aboutImage: '/src/assets/images/hostel_dining_study_1797325661757.jpg',
+  mobileAppLabel: 'Download Mobile App',
+  mobileAppUrl: 'https://median.co/share/xlmwajp#apk',
+  highlightsEyebrow: 'Why Choose Us',
+  roomsEyebrow: 'Accommodation',
+  facilitiesEyebrow: 'Amenities',
+  aboutEyebrow: 'About Our Hostel',
+  galleryEyebrow: 'Gallery',
+  gallerySectionTitle: 'Inside Our Campus',
+  locationEyebrow: 'Location & Contact',
+  googleMapsUrl: 'https://maps.app.goo.gl/WfsFbQGYbVLVRD6d7',
+  enquiryFormTitle: 'Send an Enquiry',
+  enquiryFormSubtitle: 'We will respond with bed availability and visit timings.',
+  facilityCards: [
+    { label: 'Hygienic Dining Hall' },
+    { label: 'Fiber Wi-Fi' },
+    { label: 'Attached / Clean Washrooms' },
+    { label: 'CCTV & Biometric' },
+    { label: 'RO Drinking Water' },
+    { label: '24/7 Power Backup' },
+    { label: 'Washing Machine' },
+    { label: 'Reception & Warden Support' },
+  ],
+  galleryImages: [
+    {
+      src: '/src/assets/images/hostel_banner_hero.jpg',
+      title: 'Building Exterior & Entrance',
+      category: 'Campus',
+    },
+    {
+      src: '/src/assets/images/hostel_room_interior_1797325656389.jpg',
+      title: 'Furnished Resident Room',
+      category: 'Rooms',
+    },
+    {
+      src: '/src/assets/images/hostel_dining_study_1797325661757.jpg',
+      title: 'Dining & Study Lounge',
+      category: 'Common Area',
+    },
+  ],
   sections: {
     showAnnouncement: true,
     showMetricsBar: true,
@@ -188,8 +246,41 @@ export const UpdateWebsiteConfigSchema = z.object({
         description: z.string().trim().min(4).max(160),
       })
     )
-    .max(4)
+    .max(12)
     .optional(),
+  heroImage: z.string().max(2000000).optional(),
+  aboutImage: z.string().max(2000000).optional(),
+  mobileAppLabel: z.string().trim().max(80).optional(),
+  mobileAppUrl: z.string().trim().max(300).optional(),
+  highlightsEyebrow: z.string().trim().max(60).optional(),
+  roomsEyebrow: z.string().trim().max(60).optional(),
+  facilitiesEyebrow: z.string().trim().max(60).optional(),
+  aboutEyebrow: z.string().trim().max(60).optional(),
+  galleryEyebrow: z.string().trim().max(60).optional(),
+  gallerySectionTitle: z.string().trim().max(100).optional(),
+  locationEyebrow: z.string().trim().max(60).optional(),
+  googleMapsUrl: z.string().trim().max(500).optional(),
+  enquiryFormTitle: z.string().trim().max(80).optional(),
+  enquiryFormSubtitle: z.string().trim().max(200).optional(),
+  facilityCards: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(80),
+      })
+    )
+    .max(20)
+    .optional(),
+  galleryImages: z
+    .array(
+      z.object({
+        src: z.string().max(2000000),
+        title: z.string().trim().max(100),
+        category: z.string().trim().max(60),
+      })
+    )
+    .max(20)
+    .optional(),
+  roomImages: z.record(z.string(), z.string().max(2000000)).optional(),
 });
 
 export function mergeWebsiteConfig(raw?: Partial<WebsiteConfig> | null): WebsiteConfig {
@@ -268,6 +359,49 @@ export function mergeWebsiteConfig(raw?: Partial<WebsiteConfig> | null): Website
       src.footerTagline !== undefined
         ? src.footerTagline
         : DEFAULT_WEBSITE_CONFIG.footerTagline,
+    heroImage: src.heroImage || DEFAULT_WEBSITE_CONFIG.heroImage,
+    aboutImage: src.aboutImage || DEFAULT_WEBSITE_CONFIG.aboutImage,
+    mobileAppLabel:
+      src.mobileAppLabel !== undefined ? src.mobileAppLabel : DEFAULT_WEBSITE_CONFIG.mobileAppLabel,
+    mobileAppUrl:
+      src.mobileAppUrl !== undefined ? src.mobileAppUrl : DEFAULT_WEBSITE_CONFIG.mobileAppUrl,
+    highlightsEyebrow:
+      src.highlightsEyebrow !== undefined
+        ? src.highlightsEyebrow
+        : DEFAULT_WEBSITE_CONFIG.highlightsEyebrow,
+    roomsEyebrow:
+      src.roomsEyebrow !== undefined ? src.roomsEyebrow : DEFAULT_WEBSITE_CONFIG.roomsEyebrow,
+    facilitiesEyebrow:
+      src.facilitiesEyebrow !== undefined
+        ? src.facilitiesEyebrow
+        : DEFAULT_WEBSITE_CONFIG.facilitiesEyebrow,
+    aboutEyebrow:
+      src.aboutEyebrow !== undefined ? src.aboutEyebrow : DEFAULT_WEBSITE_CONFIG.aboutEyebrow,
+    galleryEyebrow:
+      src.galleryEyebrow !== undefined ? src.galleryEyebrow : DEFAULT_WEBSITE_CONFIG.galleryEyebrow,
+    gallerySectionTitle:
+      src.gallerySectionTitle || DEFAULT_WEBSITE_CONFIG.gallerySectionTitle,
+    locationEyebrow:
+      src.locationEyebrow !== undefined
+        ? src.locationEyebrow
+        : DEFAULT_WEBSITE_CONFIG.locationEyebrow,
+    googleMapsUrl:
+      src.googleMapsUrl !== undefined ? src.googleMapsUrl : DEFAULT_WEBSITE_CONFIG.googleMapsUrl,
+    enquiryFormTitle:
+      src.enquiryFormTitle || DEFAULT_WEBSITE_CONFIG.enquiryFormTitle,
+    enquiryFormSubtitle:
+      src.enquiryFormSubtitle !== undefined
+        ? src.enquiryFormSubtitle
+        : DEFAULT_WEBSITE_CONFIG.enquiryFormSubtitle,
+    facilityCards:
+      Array.isArray(src.facilityCards) && src.facilityCards.length > 0
+        ? src.facilityCards
+        : DEFAULT_WEBSITE_CONFIG.facilityCards,
+    galleryImages:
+      Array.isArray(src.galleryImages) && src.galleryImages.length > 0
+        ? src.galleryImages
+        : DEFAULT_WEBSITE_CONFIG.galleryImages,
+    roomImages: src.roomImages ?? {},
     sections: {
       showAnnouncement:
         src.sections?.showAnnouncement ?? DEFAULT_WEBSITE_CONFIG.sections.showAnnouncement,

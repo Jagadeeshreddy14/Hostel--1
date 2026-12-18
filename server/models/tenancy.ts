@@ -248,6 +248,33 @@ const HostelSchema = new Schema(
         trim: true,
         maxlength: 160,
       },
+      heroImage: { type: String, default: DEFAULT_WEBSITE_CONFIG.heroImage },
+      aboutImage: { type: String, default: DEFAULT_WEBSITE_CONFIG.aboutImage },
+      mobileAppLabel: { type: String, default: DEFAULT_WEBSITE_CONFIG.mobileAppLabel, trim: true },
+      mobileAppUrl: { type: String, default: DEFAULT_WEBSITE_CONFIG.mobileAppUrl, trim: true },
+      highlightsEyebrow: { type: String, default: DEFAULT_WEBSITE_CONFIG.highlightsEyebrow, trim: true },
+      roomsEyebrow: { type: String, default: DEFAULT_WEBSITE_CONFIG.roomsEyebrow, trim: true },
+      facilitiesEyebrow: { type: String, default: DEFAULT_WEBSITE_CONFIG.facilitiesEyebrow, trim: true },
+      aboutEyebrow: { type: String, default: DEFAULT_WEBSITE_CONFIG.aboutEyebrow, trim: true },
+      galleryEyebrow: { type: String, default: DEFAULT_WEBSITE_CONFIG.galleryEyebrow, trim: true },
+      gallerySectionTitle: { type: String, default: DEFAULT_WEBSITE_CONFIG.gallerySectionTitle, trim: true },
+      locationEyebrow: { type: String, default: DEFAULT_WEBSITE_CONFIG.locationEyebrow, trim: true },
+      googleMapsUrl: { type: String, default: DEFAULT_WEBSITE_CONFIG.googleMapsUrl, trim: true },
+      enquiryFormTitle: { type: String, default: DEFAULT_WEBSITE_CONFIG.enquiryFormTitle, trim: true },
+      enquiryFormSubtitle: { type: String, default: DEFAULT_WEBSITE_CONFIG.enquiryFormSubtitle, trim: true },
+      facilityCards: [
+        {
+          label: { type: String, required: true, trim: true, maxlength: 80 },
+        },
+      ],
+      galleryImages: [
+        {
+          src: { type: String, required: true },
+          title: { type: String, default: '', trim: true, maxlength: 100 },
+          category: { type: String, default: '', trim: true, maxlength: 60 },
+        },
+      ],
+      roomImages: { type: Schema.Types.Mixed, default: {} },
       sections: {
         showAnnouncement: { type: Boolean, default: true },
         showMetricsBar: { type: Boolean, default: true },

@@ -62,6 +62,22 @@ export interface WebsiteConfig {
   rulesSectionTitle: string;
   contactCardTitle: string;
   footerTagline: string;
+  heroImage?: string;
+  aboutImage?: string;
+  mobileAppLabel?: string;
+  mobileAppUrl?: string;
+  highlightsEyebrow?: string;
+  roomsEyebrow?: string;
+  facilitiesEyebrow?: string;
+  aboutEyebrow?: string;
+  galleryEyebrow?: string;
+  gallerySectionTitle?: string;
+  locationEyebrow?: string;
+  googleMapsUrl?: string;
+  enquiryFormTitle?: string;
+  enquiryFormSubtitle?: string;
+  facilityCards?: Array<{ label: string }>;
+  galleryImages?: Array<{ src: string; title: string; category: string }>;
   roomImages?: Record<string, string>;
   sections: WebsiteSectionsVisibility;
   highlights: WebsiteHighlightItem[];
@@ -101,6 +117,18 @@ export interface PublicOverviewResponse {
     name: string;
     category: string;
     description: string;
+  }>;
+  rooms?: Array<{
+    _id: string;
+    roomNumber: string;
+    roomName?: string;
+    roomType: string;
+    sharingCapacity: number;
+    monthlyRent: number;
+    totalBeds: number;
+    availableBeds: number;
+    photographs: string[];
+    attachedBathroom?: boolean;
   }>;
   policies: Array<{
     category: string;

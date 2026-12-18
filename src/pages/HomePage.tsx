@@ -73,6 +73,14 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<{ src: string; title: string } | null>(null);
+  const [selectedRoomModal, setSelectedRoomModal] = useState<{
+    sharingCapacity: number;
+    label: string;
+    monthlyRent: number;
+    availableBeds: number;
+    totalBeds: number;
+    imageSrc: string;
+  } | null>(null);
 
   const [enquiryName, setEnquiryName] = useState('');
   const [enquiryPhone, setEnquiryPhone] = useState('');
@@ -123,34 +131,41 @@ export const HomePage: React.FC<HomePageProps> = ({
     data?.hostel.receptionHours ||
     '07:00 AM - 10:00 PM';
 
-  const availableBeds = data?.stats.availableBeds ?? 18;
-  const totalBeds = data?.stats.totalBeds ?? 150;
-  const totalRooms = data?.stats.totalRooms ?? 42;
-  const startingRent = data?.stats.startingRent ?? 5800;
-
-  const roomCategories = [
-        {
-          sharingCapacity: 1,
-          label: 'Single Sharing',
-          monthlyRent: startingRent + 3200,
-          availableBeds: Math.max(1, Math.floor(availableBeds * 0.15)),
-          totalBeds: Math.max(4, Math.floor(totalBeds * 0.15)),
-        },
-        {
-          sharingCapacity: 2,
-          label: 'Two Sharing',
-          monthlyRent: startingRent + 1400,
-          availableBeds: Math.max(2, Math.floor(availableBeds * 0.35)),
-          totalBeds: Math.max(10, Math.floor(totalBeds * 0.35)),
-        },
-        {
-          sharingCapacity: 3,
-          label: 'Three Sharing',
-          monthlyRent: startingRent,
-          availableBeds: Math.max(3, Math.floor(availableBeds * 0.5)),
-          totalBeds: Math.max(16, Math.floor(totalBeds * 0.5)),
-        },
-      ];
+  const availableBeds = data?.stats.availableBeds ?? 0;
+  const totalBeds = data?.stats.totalBeds ?? 0;
+  const totalRooms = data?.stats.totalRooms ?? 0;
+  const uploadedRooms = data?.rooms ?? [];
+  const availableRoomRents = uploadedRooms
+    .filter((r) => r.availableBeds > 0)
+    .map((r) => Number(r.monthlyRent || 0))
+    .filter((v) => v > 0);
+  const allRoomRents = uploadedRooms
+    .map((r) => Number(r.monthlyRent || 0))
+    .filter((v) => v > 0);
+  const roomRents = availableRoomRents.length > 0 ? availableRoomRents : allRoomRents;
+  const startingRent =
+    roomRents.length > 0 ? Math.min(...roomRents) : (data?.stats.startingRent ?? 0);
+  const highlightIcons = [BedDouble, ShieldCheck, Wifi, Sparkles, Droplets, Zap];
+  const facilityIcons = [Utensils, Wifi, Bath, ShieldCheck, Droplets, Zap, Sparkles, Clock];
+  const highlightsList =
+    cfg.highlights && cfg.highlights.length > 0
+      ? cfg.highlights
+      : DEFAULT_WEBSITE_CONFIG.highlights;
+  const facilityCardsList =
+    cfg.facilityCards && cfg.facilityCards.length > 0
+      ? cfg.facilityCards
+      : [
+          { label: 'Hygienic Dining Hall' },
+          { label: 'Fiber Wi-Fi' },
+          { label: 'Attached / Clean Washrooms' },
+          { label: 'CCTV & Biometric' },
+          { label: 'RO Drinking Water' },
+          { label: '24/7 Power Backup' },
+          { label: 'Washing Machine' },
+          { label: `Reception: ${receptionHours}` },
+        ];
+  const galleryList =
+    cfg.galleryImages && cfg.galleryImages.length > 0 ? cfg.galleryImages : GALLERY_IMAGES;
 
   const isResidentUser = (user?.roleName || user?.role) === 'RESIDENT';
   const dashboardRoute = isResidentUser ? '/resident/dashboard' : '/admin/dashboard';
@@ -327,23 +342,25 @@ export const HomePage: React.FC<HomePageProps> = ({
                     href="#rooms"
                     className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-[#172B3A] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1f3a4e]"
                   >
-                    Explore Rooms
+                    {cfg.primaryCtaLabel || 'Explore Rooms'}
                     <ArrowRight className="h-4 w-4" />
                   </a>
                   <a
                     href="#contact"
                     className="inline-flex h-11 items-center justify-center rounded-md border border-[#E9ECE8] bg-[#F8F9F7] px-6 text-sm font-semibold text-[#172B3A] transition-colors hover:bg-[#E9ECE8]"
                   >
-                    Contact Us
+                    {cfg.secondaryCtaLabel || 'Contact Us'}
                   </a>
-                  <a
-                    href="https://median.co/share/xlmwajp#apk"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-[#C7A77B] bg-white px-5 text-sm font-semibold text-[#172B3A] transition-colors hover:bg-[#F8F9F7]"
-                  >
-                    Download Mobile App
-                  </a>
+                  {(cfg.mobileAppUrl || 'https://median.co/share/xlmwajp#apk') && (
+                    <a
+                      href={cfg.mobileAppUrl || 'https://median.co/share/xlmwajp#apk'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-[#C7A77B] bg-white px-5 text-sm font-semibold text-[#172B3A] transition-colors hover:bg-[#F8F9F7]"
+                    >
+                      {cfg.mobileAppLabel || 'Download Mobile App'}
+                    </a>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-3 gap-4 border-t border-[#E9ECE8] pt-6">
@@ -371,12 +388,12 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="lg:col-span-6">
                 <div className="relative overflow-hidden rounded-lg border border-[#E9ECE8] bg-[#F8F9F7]">
                   <img
-                    src="/src/assets/images/hostel_banner_hero.jpg"
+                    src={cfg.heroImage || '/src/assets/images/hostel_banner_hero.jpg'}
                     alt={`${hostelName} exterior`}
                     className="h-auto w-full object-contain"
                   />
                   <div className="border-t border-[#E9ECE8] bg-white px-5 py-3.5 flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#172B3A]">{fullAddress}</span>
+                    <span className="font-medium text-[#172B3A]">{cfg.heroPhotoCaption || fullAddress}</span>
                     <span className="font-semibold text-[#C7A77B]">{totalRooms} Furnished Rooms</span>
                   </div>
                 </div>
@@ -389,55 +406,27 @@ export const HomePage: React.FC<HomePageProps> = ({
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="mb-8 max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#C7A77B]">
-              Why Choose Us
+              {cfg.highlightsEyebrow || 'Why Choose Us'}
             </p>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#172B3A] sm:text-3xl">
-              Thoughtful Living Standards
+              {cfg.bentoSectionTitle || 'Thoughtful Living Standards'}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              {
-                icon: BedDouble,
-                title: 'Comfortable Rooms',
-                desc: 'Well-ventilated single, two, and three-sharing rooms with individual wardrobes and study desks.',
-              },
-              {
-                icon: ShieldCheck,
-                title: '24/7 Security',
-                desc: 'CCTV surveillance across common areas, biometric entry, and round-the-clock warden support.',
-              },
-              {
-                icon: Wifi,
-                title: 'High-Speed Wi-Fi',
-                desc: 'Reliable fiber internet on every floor for uninterrupted classes, coding, and remote work.',
-              },
-              {
-                icon: Sparkles,
-                title: 'Daily Cleanliness',
-                desc: 'Dedicated housekeeping for rooms, corridors, and washrooms every single day.',
-              },
-              {
-                icon: Droplets,
-                title: 'RO & Hot Water',
-                desc: 'Purified RO drinking water on every floor and 24-hour solar/geyser hot water supply.',
-              },
-              {
-                icon: Zap,
-                title: 'Power Backup',
-                desc: 'Uninterrupted power backup for lighting, fans, Wi-Fi routers, and study sockets.',
-              },
-            ].map((item) => (
-              <div
-                key={item.title}
-                className="rounded-lg border border-[#E9ECE8] bg-white p-6 transition-all duration-200 hover:border-[#C7A77B]/60 hover:shadow-sm"
-              >
-                <item.icon className="h-5 w-5 text-[#C7A77B]" />
-                <h3 className="mt-4 text-base font-semibold text-[#172B3A]">{item.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#202B33]/75">{item.desc}</p>
-              </div>
-            ))}
+            {highlightsList.map((item, idx) => {
+              const IconComp = highlightIcons[idx % highlightIcons.length];
+              return (
+                <div
+                  key={`${item.title}-${idx}`}
+                  className="rounded-lg border border-[#E9ECE8] bg-white p-6 transition-all duration-200 hover:border-[#C7A77B]/60 hover:shadow-sm"
+                >
+                  <IconComp className="h-5 w-5 text-[#C7A77B]" />
+                  <h3 className="mt-4 text-base font-semibold text-[#172B3A]">{item.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#202B33]/75">{item.description}</p>
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -447,7 +436,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#C7A77B]">
-                  Accommodation
+                  {cfg.roomsEyebrow || 'Accommodation'}
                 </p>
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#172B3A] sm:text-3xl">
                   {cfg.roomsSectionTitle || 'Room Categories & Monthly Tariff'}
@@ -458,72 +447,99 @@ export const HomePage: React.FC<HomePageProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {roomCategories.map((room) => {
-                const label =
-                  room.label || SHARING_LABELS[room.sharingCapacity] || `${room.sharingCapacity} Sharing`;
-                return (
-                  <div
-                    key={room.sharingCapacity}
-                    className="flex flex-col overflow-hidden rounded-lg border border-[#E9ECE8] bg-[#F8F9F7] transition-all duration-200 hover:shadow-md"
-                  >
-                    <img
-                      src={
-                        cfg.roomImages?.[String(room.sharingCapacity)] ||
-                        '/src/assets/images/hostel_room_interior_1797325656389.jpg'
-                      }
-                      alt={label}
-                      className="h-48 w-full object-cover"
-                    />
-                    <div className="flex flex-1 flex-col justify-between p-6 bg-white">
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-lg font-semibold text-[#172B3A]">{label}</h3>
-                          <span className="rounded bg-[#E9ECE8] px-2.5 py-0.5 text-xs font-medium text-[#172B3A]">
-                            {room.availableBeds} / {room.totalBeds} Beds Free
-                          </span>
+            {uploadedRooms.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[#E9ECE8] bg-[#F8F9F7] p-10 text-center text-sm text-[#202B33]/70">
+                No rooms uploaded yet. Rooms uploaded by the hostel admin will appear here.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {uploadedRooms.map((room) => {
+                  const label =
+                    room.roomName ||
+                    SHARING_LABELS[room.sharingCapacity] ||
+                    `Room ${room.roomNumber}`;
+                  const roomPhoto =
+                    room.photographs?.[0] ||
+                    cfg.roomImages?.[String(room.sharingCapacity)] ||
+                    '/src/assets/images/hostel_room_interior_1797325656389.jpg';
+                  return (
+                    <div
+                      key={room._id}
+                      className="flex flex-col overflow-hidden rounded-lg border border-[#E9ECE8] bg-[#F8F9F7] transition-all duration-200 hover:shadow-md"
+                    >
+                      <img
+                        src={roomPhoto}
+                        alt={label}
+                        className="h-48 w-full object-cover"
+                      />
+                      <div className="flex flex-1 flex-col justify-between p-6 bg-white">
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-lg font-semibold text-[#172B3A]">
+                              Room {room.roomNumber}
+                              {room.roomName ? (
+                                <span className="ml-1.5 text-sm font-normal text-[#202B33]/70">
+                                  ({room.roomName})
+                                </span>
+                              ) : null}
+                            </h3>
+                            <span className="rounded bg-[#E9ECE8] px-2.5 py-0.5 text-xs font-medium text-[#172B3A]">
+                              {room.availableBeds} / {room.totalBeds} Beds Free
+                            </span>
+                          </div>
+                          <div className="mt-3 text-2xl font-bold text-[#172B3A] tabular-nums">
+                            {formatINR(room.monthlyRent)}
+                            <span className="text-xs font-normal text-[#202B33]/60"> / month</span>
+                          </div>
+                          <ul className="mt-4 space-y-2 text-xs text-[#202B33]/80">
+                            <li className="flex items-center gap-2">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#C7A77B]" />
+                              {SHARING_LABELS[room.sharingCapacity] || `${room.sharingCapacity} Sharing`}
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#C7A77B]" />
+                              {room.attachedBathroom ? 'Attached Washroom' : 'Clean Common Washroom'}
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#C7A77B]" />
+                              High-speed Wi-Fi &amp; daily housekeeping
+                            </li>
+                          </ul>
                         </div>
-                        <div className="mt-3 text-2xl font-bold text-[#172B3A] tabular-nums">
-                          {formatINR(room.monthlyRent)}
-                          <span className="text-xs font-normal text-[#202B33]/60"> / month</span>
-                        </div>
-                        <ul className="mt-4 space-y-2 text-xs text-[#202B33]/80">
-                          <li className="flex items-center gap-2">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#C7A77B]" />
-                            Cot, mattress, pillow &amp; personal locker
-                          </li>
-                          <li className="flex items-center gap-2">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#C7A77B]" />
-                            High-speed Wi-Fi &amp; daily housekeeping
-                          </li>
-                          <li className="flex items-center gap-2">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#C7A77B]" />
-                            3-time hygienic home-style meals included
-                          </li>
-                        </ul>
-                      </div>
 
-                      <div className="mt-6 flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => selectRoomForEnquiry(label)}
-                          className="inline-flex h-9 flex-1 items-center justify-center rounded-md bg-[#172B3A] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1f3a4e]"
-                        >
-                          Enquire Now
-                        </button>
-                        <a
-                          href={embeddedPreview ? undefined : '#contact'}
-                          onClick={(e) => embeddedPreview && e.preventDefault()}
-                          className="inline-flex h-9 items-center justify-center rounded-md border border-[#E9ECE8] px-3 text-xs font-semibold text-[#172B3A] hover:bg-[#F8F9F7]"
-                        >
-                          Contact Us
-                        </a>
+                        <div className="mt-6 flex items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => selectRoomForEnquiry(label)}
+                            className="inline-flex h-9 flex-1 items-center justify-center rounded-md bg-[#172B3A] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1f3a4e]"
+                          >
+                            Enquire Now
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedRoomModal({
+                                sharingCapacity: room.sharingCapacity,
+                                label,
+                                monthlyRent: room.monthlyRent,
+                                availableBeds: room.availableBeds,
+                                totalBeds: room.totalBeds,
+                                imageSrc:
+                                  cfg.roomImages?.[String(room.sharingCapacity)] ||
+                                  '/src/assets/images/hostel_room_interior_1797325656389.jpg',
+                              })
+                            }
+                            className="inline-flex h-9 items-center justify-center rounded-md border border-[#E9ECE8] px-3 text-xs font-semibold text-[#172B3A] hover:bg-[#F8F9F7]"
+                          >
+                            View Details
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
@@ -531,32 +547,26 @@ export const HomePage: React.FC<HomePageProps> = ({
         <section id="facilities" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="mb-8 max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#C7A77B]">
-              Amenities
+              {cfg.facilitiesEyebrow || 'Amenities'}
             </p>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#172B3A] sm:text-3xl">
-              Everyday Facilities Included
+              {cfg.facilitiesSectionTitle || 'Everyday Facilities Included'}
             </h2>
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {[
-              { icon: Utensils, label: 'Hygienic Dining Hall' },
-              { icon: Wifi, label: 'Fiber Wi-Fi' },
-              { icon: Bath, label: 'Attached / Clean Washrooms' },
-              { icon: ShieldCheck, label: 'CCTV & Biometric' },
-              { icon: Droplets, label: 'RO Drinking Water' },
-              { icon: Zap, label: '24/7 Power Backup' },
-              { icon: Sparkles, label: 'Washing Machine' },
-              { icon: Clock, label: `Reception: ${receptionHours}` },
-            ].map((fac) => (
-              <div
-                key={fac.label}
-                className="flex items-center gap-3 rounded-lg border border-[#E9ECE8] bg-white p-4"
-              >
-                <fac.icon className="h-4 w-4 shrink-0 text-[#C7A77B]" />
-                <span className="text-sm font-medium text-[#172B3A]">{fac.label}</span>
-              </div>
-            ))}
+            {facilityCardsList.map((fac, idx) => {
+              const IconComp = facilityIcons[idx % facilityIcons.length];
+              return (
+                <div
+                  key={`${fac.label}-${idx}`}
+                  className="flex items-center gap-3 rounded-lg border border-[#E9ECE8] bg-white p-4"
+                >
+                  <IconComp className="h-4 w-4 shrink-0 text-[#C7A77B]" />
+                  <span className="text-sm font-medium text-[#172B3A]">{fac.label}</span>
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -566,23 +576,21 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
               <div className="lg:col-span-6">
                 <img
-                  src="/src/assets/images/hostel_dining_study_1797325661757.jpg"
+                  src={cfg.aboutImage || '/src/assets/images/hostel_dining_study_1797325661757.jpg'}
                   alt="Hostel dining and study area"
                   className="h-[300px] w-full rounded-lg border border-[#E9ECE8] object-cover sm:h-[360px]"
                 />
               </div>
               <div className="space-y-4 lg:col-span-6">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#C7A77B]">
-                  About {hostelName}
+                  {cfg.aboutEyebrow || `About ${hostelName}`}
                 </p>
                 <h2 className="text-2xl font-bold tracking-tight text-[#172B3A] sm:text-3xl">
-                  Designed for Focused Study &amp; Comfortable Living
+                  {cfg.aboutTitle || 'Designed for Focused Study & Comfortable Living'}
                 </h2>
                 <p className="text-sm leading-relaxed text-[#202B33]/80 sm:text-base">
-                  Located in {areaCity}, {hostelName} provides a disciplined, safe, and welcoming
-                  environment for students and working professionals. With transparent monthly
-                  tariffs, digital rent receipts, and attentive on-site management, residents can
-                  focus on their goals without daily hassles.
+                  {cfg.aboutSubtitle ||
+                    `Located in ${areaCity}, ${hostelName} provides a disciplined, safe, and welcoming environment for students and working professionals.`}
                 </p>
                 <p className="text-sm leading-relaxed text-[#202B33]/80">
                   Visitor Timings: <strong>{visitorTimings}</strong> · Reception Hours:{' '}
@@ -597,17 +605,17 @@ export const HomePage: React.FC<HomePageProps> = ({
         <section id="gallery" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="mb-8">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#C7A77B]">
-              Gallery
+              {cfg.galleryEyebrow || 'Gallery'}
             </p>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#172B3A] sm:text-3xl">
-              Inside Our Campus
+              {cfg.gallerySectionTitle || 'Inside Our Campus'}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {GALLERY_IMAGES.map((img) => (
+            {galleryList.map((img, idx) => (
               <button
-                key={img.src}
+                key={`${img.src}-${idx}`}
                 type="button"
                 onClick={() => setLightboxImage({ src: img.src, title: img.title })}
                 className="group overflow-hidden rounded-lg border border-[#E9ECE8] bg-white text-left"
@@ -628,6 +636,70 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </section>
 
+        {/* Hostel Policies & Rules */}
+        <section id="policies" className="border-t border-[#E9ECE8] bg-[#F8F9F7] py-14 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-[#C7A77B]">
+                  Hostel Policies &amp; Rules
+                </p>
+                <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#172B3A] sm:text-3xl">
+                  {cfg.rulesSectionTitle || 'Rules, Mess Timings & Guidelines'}
+                </h2>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-md border border-[#E9ECE8] bg-white px-3.5 py-2 text-xs font-semibold text-[#172B3A]">
+                <Clock className="h-4 w-4 text-[#C7A77B]" />
+                <span>Hostel Gate Closes at 10:00 PM Sharply</span>
+              </div>
+            </div>
+
+            <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-lg border border-[#E9ECE8] bg-white p-4">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#C7A77B]">Tiffins</div>
+                <div className="mt-1 text-base font-bold text-[#172B3A]">7:30 AM – 9:30 AM</div>
+              </div>
+              <div className="rounded-lg border border-[#E9ECE8] bg-white p-4">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#C7A77B]">Lunch</div>
+                <div className="mt-1 text-base font-bold text-[#172B3A]">12:30 PM – 2:30 PM</div>
+              </div>
+              <div className="rounded-lg border border-[#E9ECE8] bg-white p-4">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#C7A77B]">Dinner</div>
+                <div className="mt-1 text-base font-bold text-[#172B3A]">7:30 PM – 9:30 PM</div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#E9ECE8] bg-white p-6 sm:p-8">
+              <ol className="grid grid-cols-1 gap-3 text-sm text-[#202B33]/85 md:grid-cols-2 md:gap-x-8">
+                {[
+                  'Fees once paid will not be refunded or transferred (admission fee is non-refundable).',
+                  'Every resident must submit a passport photo and ID card Xerox at the time of admission.',
+                  'Inform management 15 days in advance before vacating (otherwise 15 days fee applies). Monthly fee covers 30 days only.',
+                  'Electric heaters/appliances are strictly prohibited. Violation attracts a ₹1,000 fine and item confiscation.',
+                  'Residents are solely responsible for their valuables, mobile phones, cash, and gold.',
+                  'Relatives and friends are not permitted inside the hostel rooms.',
+                  'Inform hostel management immediately in case of any illness or health issue.',
+                  'The hostel has 2 annual holidays: (1) Dasara and (2) Sankranthi.',
+                  'Stay beyond the monthly term is charged at ₹250 per day.',
+                  'No fee reduction is given for absence after paying the monthly fee.',
+                  'Keep hostel premises clean; do not waste food, water, or electricity.',
+                  'Gambling, alcohol, smoking, gutka, ganja, and drugs are strictly prohibited.',
+                  'Maintain respectful behavior with hostel staff and management.',
+                  'Management is not responsible for residents’ personal activities outside the hostel.',
+                  'Management reserves the right to vacate any resident for misconduct.',
+                ].map((rule, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#172B3A] text-[11px] font-semibold text-white">
+                      {idx + 1}
+                    </span>
+                    <span>{rule}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </section>
+
         {/* H. Location & I. Contact Section */}
         <section id="location" className="border-t border-[#E9ECE8] bg-white py-14 sm:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -635,10 +707,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               {/* Location */}
               <div className="space-y-5 lg:col-span-5">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#C7A77B]">
-                  Location &amp; Contact
+                  {cfg.locationEyebrow || 'Location & Contact'}
                 </p>
                 <h2 className="text-2xl font-bold tracking-tight text-[#172B3A] sm:text-3xl">
-                  Visit {hostelName}
+                  {cfg.contactCardTitle || `Visit ${hostelName}`}
                 </h2>
                 <p className="text-sm leading-relaxed text-[#202B33]/80">{fullAddress}</p>
 
@@ -657,7 +729,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                 <div className="flex flex-wrap gap-3 pt-2">
                   <a
-                    href="https://maps.app.goo.gl/WfsFbQGYbVLVRD6d7"
+                    href={cfg.googleMapsUrl || 'https://maps.app.goo.gl/WfsFbQGYbVLVRD6d7'}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex h-10 items-center gap-2 rounded-md border border-[#E9ECE8] bg-[#F8F9F7] px-4 text-xs font-semibold text-[#172B3A] hover:bg-[#E9ECE8]"
@@ -685,9 +757,11 @@ export const HomePage: React.FC<HomePageProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-lg font-semibold text-[#172B3A]">Send an Enquiry</h3>
+                    <h3 className="text-lg font-semibold text-[#172B3A]">
+                      {cfg.enquiryFormTitle || 'Send an Enquiry'}
+                    </h3>
                     <p className="mt-1 text-xs text-[#202B33]/70">
-                      We will respond with bed availability and visit timings.
+                      {cfg.enquiryFormSubtitle || 'We will respond with bed availability and visit timings.'}
                     </p>
                   </div>
                   <span className="rounded-full bg-[#F8F9F7] px-3 py-1 text-[11px] font-medium text-[#172B3A] border border-[#E9ECE8]">
@@ -763,6 +837,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                         <option value="Two Sharing">Two Sharing</option>
                         <option value="Three Sharing">Three Sharing</option>
                         <option value="Four Sharing">Four Sharing</option>
+                        {uploadedRooms.map((r) => {
+                          const sLabel =
+                            SHARING_LABELS[r.sharingCapacity] || `${r.sharingCapacity} Sharing`;
+                          const val = `Room ${r.roomNumber} (${sLabel})`;
+                          return (
+                            <option key={r.id} value={val}>
+                              {val}
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
                   </div>
@@ -807,7 +891,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <span className="text-base font-semibold">{hostelName}</span>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-white/70">
-                Modern, safe, and well-maintained boys PG accommodation in {areaCity}.
+                {cfg.footerTagline || `Modern, safe, and well-maintained boys PG accommodation in ${areaCity}.`}
               </p>
             </div>
 
@@ -846,6 +930,76 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
       </footer>
+
+      {/* Room Details Modal */}
+      {selectedRoomModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setSelectedRoomModal(null)}
+        >
+          <div
+            className="relative w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedRoomModal(null)}
+              className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black"
+              aria-label="Close room details"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <img
+              src={selectedRoomModal.imageSrc}
+              alt={selectedRoomModal.label}
+              className="h-56 w-full object-cover"
+            />
+            <div className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xl font-bold text-[#172B3A]">{selectedRoomModal.label}</h3>
+                <div className="text-lg font-bold text-[#172B3A] tabular-nums">
+                  {formatINR(selectedRoomModal.monthlyRent)}
+                  <span className="text-xs font-normal text-[#202B33]/60"> / month</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 rounded-lg border border-[#E9ECE8] bg-[#F8F9F7] p-3 text-center">
+                <div>
+                  <div className="text-[11px] font-medium text-[#202B33]/60">Beds Free</div>
+                  <div className="mt-0.5 text-lg font-bold text-emerald-700 tabular-nums">
+                    {selectedRoomModal.availableBeds}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-[#202B33]/60">Occupied</div>
+                  <div className="mt-0.5 text-lg font-bold text-[#172B3A] tabular-nums">
+                    {Math.max(0, selectedRoomModal.totalBeds - selectedRoomModal.availableBeds)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-[#202B33]/60">Total Beds</div>
+                  <div className="mt-0.5 text-lg font-bold text-[#172B3A] tabular-nums">
+                    {selectedRoomModal.totalBeds}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const label = selectedRoomModal.label;
+                  setSelectedRoomModal(null);
+                  selectRoomForEnquiry(label);
+                }}
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#172B3A] text-sm font-semibold text-white hover:bg-[#1f3a4e]"
+              >
+                Enquire for {selectedRoomModal.label}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Gallery Lightbox */}
       {lightboxImage && (

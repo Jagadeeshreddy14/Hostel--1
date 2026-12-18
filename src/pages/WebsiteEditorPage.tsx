@@ -40,7 +40,16 @@ interface WebsiteSettingsResponse {
   websiteConfig: WebsiteConfig;
 }
 
-type EditorTab = 'DESIGN' | 'MODELS' | 'HERO' | 'SECTIONS' | 'HIGHLIGHTS';
+type EditorTab = 'DESIGN' | 'MODELS' | 'HERO' | 'SECTIONS' | 'HIGHLIGHTS' | 'IMAGES';
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+}
 
 export const WebsiteEditorPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -391,6 +400,7 @@ export const WebsiteEditorPage: React.FC = () => {
                   { id: 'HERO', label: 'Hero', icon: Palette },
                   { id: 'SECTIONS', label: 'Sections', icon: Eye },
                   { id: 'HIGHLIGHTS', label: 'Cards', icon: Plus },
+                  { id: 'IMAGES', label: 'Images & Gallery', icon: LayoutGrid },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -463,6 +473,245 @@ export const WebsiteEditorPage: React.FC = () => {
                       </div>
                     );
                   })}
+                </div>
+
+                {/* Facility Cards */}
+                <div className="mt-6 border-t border-slate-200 pt-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Facility Cards ({(draft.facilityCards ?? []).length}/20)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Edit everyday amenity cards shown in the Facilities section.
+                      </p>
+                    </div>
+                    {(draft.facilityCards ?? []).length < 20 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            facilityCards: [
+                              ...(prev.facilityCards ?? []),
+                              { label: 'New Facility' },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    {(draft.facilityCards ?? []).map((fac, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input
+                          maxLength={80}
+                          value={fac.label}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              facilityCards: (prev.facilityCards ?? []).map((item, i) =>
+                                i === idx ? { label: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        {(draft.facilityCards ?? []).length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                facilityCards: (prev.facilityCards ?? []).filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="p-2 text-red-600 hover:text-red-700"
+                            title="Remove"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'IMAGES' && (
+              <div className="space-y-5">
+                {/* Hero & About Images */}
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    Hero &amp; About Images
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-slate-700">Hero Banner Image</label>
+                    <Input
+                      placeholder="Image URL or upload below"
+                      value={draft.heroImage ?? ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({ ...prev, heroImage: e.target.value }))
+                      }
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await readFileAsDataUrl(file);
+                        updateDraft((prev) => ({ ...prev, heroImage: dataUrl }));
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1.5 pt-2">
+                    <label className="text-xs font-medium text-slate-700">About Section Image</label>
+                    <Input
+                      placeholder="Image URL or upload below"
+                      value={draft.aboutImage ?? ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({ ...prev, aboutImage: e.target.value }))
+                      }
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await readFileAsDataUrl(file);
+                        updateDraft((prev) => ({ ...prev, aboutImage: dataUrl }));
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Gallery Images */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Gallery Cards ({(draft.galleryImages ?? []).length}/20)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Add, edit, or upload photos for the Campus Gallery.
+                      </p>
+                    </div>
+                    {(draft.galleryImages ?? []).length < 20 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            galleryImages: [
+                              ...(prev.galleryImages ?? []),
+                              {
+                                src: '/src/assets/images/hostel_room_interior_1797325656389.jpg',
+                                title: 'New Photo',
+                                category: 'Campus',
+                              },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-3">
+                    {(draft.galleryImages ?? []).map((img, idx) => (
+                      <div
+                        key={idx}
+                        className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-700">
+                            Gallery Card #{idx + 1}
+                          </span>
+                          {(draft.galleryImages ?? []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  galleryImages: (prev.galleryImages ?? []).filter(
+                                    (_, i) => i !== idx
+                                  ),
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                        <Input
+                          placeholder="Photo Title"
+                          value={img.title}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, title: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="Category (e.g. Campus, Rooms)"
+                          value={img.category}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, category: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="Image URL"
+                          value={img.src}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, src: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const dataUrl = await readFileAsDataUrl(file);
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, src: dataUrl } : item
+                              ),
+                            }));
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -740,6 +989,245 @@ export const WebsiteEditorPage: React.FC = () => {
                     />
                   </div>
                 </div>
+
+                {/* Facility Cards */}
+                <div className="mt-6 border-t border-slate-200 pt-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Facility Cards ({(draft.facilityCards ?? []).length}/20)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Edit everyday amenity cards shown in the Facilities section.
+                      </p>
+                    </div>
+                    {(draft.facilityCards ?? []).length < 20 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            facilityCards: [
+                              ...(prev.facilityCards ?? []),
+                              { label: 'New Facility' },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    {(draft.facilityCards ?? []).map((fac, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input
+                          maxLength={80}
+                          value={fac.label}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              facilityCards: (prev.facilityCards ?? []).map((item, i) =>
+                                i === idx ? { label: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        {(draft.facilityCards ?? []).length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                facilityCards: (prev.facilityCards ?? []).filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="p-2 text-red-600 hover:text-red-700"
+                            title="Remove"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'IMAGES' && (
+              <div className="space-y-5">
+                {/* Hero & About Images */}
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    Hero &amp; About Images
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-slate-700">Hero Banner Image</label>
+                    <Input
+                      placeholder="Image URL or upload below"
+                      value={draft.heroImage ?? ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({ ...prev, heroImage: e.target.value }))
+                      }
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await readFileAsDataUrl(file);
+                        updateDraft((prev) => ({ ...prev, heroImage: dataUrl }));
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1.5 pt-2">
+                    <label className="text-xs font-medium text-slate-700">About Section Image</label>
+                    <Input
+                      placeholder="Image URL or upload below"
+                      value={draft.aboutImage ?? ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({ ...prev, aboutImage: e.target.value }))
+                      }
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await readFileAsDataUrl(file);
+                        updateDraft((prev) => ({ ...prev, aboutImage: dataUrl }));
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Gallery Images */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Gallery Cards ({(draft.galleryImages ?? []).length}/20)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Add, edit, or upload photos for the Campus Gallery.
+                      </p>
+                    </div>
+                    {(draft.galleryImages ?? []).length < 20 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            galleryImages: [
+                              ...(prev.galleryImages ?? []),
+                              {
+                                src: '/src/assets/images/hostel_room_interior_1797325656389.jpg',
+                                title: 'New Photo',
+                                category: 'Campus',
+                              },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-3">
+                    {(draft.galleryImages ?? []).map((img, idx) => (
+                      <div
+                        key={idx}
+                        className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-700">
+                            Gallery Card #{idx + 1}
+                          </span>
+                          {(draft.galleryImages ?? []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  galleryImages: (prev.galleryImages ?? []).filter(
+                                    (_, i) => i !== idx
+                                  ),
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                        <Input
+                          placeholder="Photo Title"
+                          value={img.title}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, title: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="Category (e.g. Campus, Rooms)"
+                          value={img.category}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, category: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="Image URL"
+                          value={img.src}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, src: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const dataUrl = await readFileAsDataUrl(file);
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, src: dataUrl } : item
+                              ),
+                            }));
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -951,6 +1439,245 @@ export const WebsiteEditorPage: React.FC = () => {
                     }
                   />
                 </div>
+
+                {/* Facility Cards */}
+                <div className="mt-6 border-t border-slate-200 pt-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Facility Cards ({(draft.facilityCards ?? []).length}/20)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Edit everyday amenity cards shown in the Facilities section.
+                      </p>
+                    </div>
+                    {(draft.facilityCards ?? []).length < 20 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            facilityCards: [
+                              ...(prev.facilityCards ?? []),
+                              { label: 'New Facility' },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    {(draft.facilityCards ?? []).map((fac, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input
+                          maxLength={80}
+                          value={fac.label}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              facilityCards: (prev.facilityCards ?? []).map((item, i) =>
+                                i === idx ? { label: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        {(draft.facilityCards ?? []).length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                facilityCards: (prev.facilityCards ?? []).filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="p-2 text-red-600 hover:text-red-700"
+                            title="Remove"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'IMAGES' && (
+              <div className="space-y-5">
+                {/* Hero & About Images */}
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    Hero &amp; About Images
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-slate-700">Hero Banner Image</label>
+                    <Input
+                      placeholder="Image URL or upload below"
+                      value={draft.heroImage ?? ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({ ...prev, heroImage: e.target.value }))
+                      }
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await readFileAsDataUrl(file);
+                        updateDraft((prev) => ({ ...prev, heroImage: dataUrl }));
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1.5 pt-2">
+                    <label className="text-xs font-medium text-slate-700">About Section Image</label>
+                    <Input
+                      placeholder="Image URL or upload below"
+                      value={draft.aboutImage ?? ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({ ...prev, aboutImage: e.target.value }))
+                      }
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await readFileAsDataUrl(file);
+                        updateDraft((prev) => ({ ...prev, aboutImage: dataUrl }));
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Gallery Images */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Gallery Cards ({(draft.galleryImages ?? []).length}/20)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Add, edit, or upload photos for the Campus Gallery.
+                      </p>
+                    </div>
+                    {(draft.galleryImages ?? []).length < 20 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            galleryImages: [
+                              ...(prev.galleryImages ?? []),
+                              {
+                                src: '/src/assets/images/hostel_room_interior_1797325656389.jpg',
+                                title: 'New Photo',
+                                category: 'Campus',
+                              },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-3">
+                    {(draft.galleryImages ?? []).map((img, idx) => (
+                      <div
+                        key={idx}
+                        className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-700">
+                            Gallery Card #{idx + 1}
+                          </span>
+                          {(draft.galleryImages ?? []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  galleryImages: (prev.galleryImages ?? []).filter(
+                                    (_, i) => i !== idx
+                                  ),
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                        <Input
+                          placeholder="Photo Title"
+                          value={img.title}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, title: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="Category (e.g. Campus, Rooms)"
+                          value={img.category}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, category: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="Image URL"
+                          value={img.src}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, src: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const dataUrl = await readFileAsDataUrl(file);
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, src: dataUrl } : item
+                              ),
+                            }));
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1043,6 +1770,245 @@ export const WebsiteEditorPage: React.FC = () => {
                       />
                     </div>
                   ))}
+                </div>
+
+                {/* Facility Cards */}
+                <div className="mt-6 border-t border-slate-200 pt-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Facility Cards ({(draft.facilityCards ?? []).length}/20)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Edit everyday amenity cards shown in the Facilities section.
+                      </p>
+                    </div>
+                    {(draft.facilityCards ?? []).length < 20 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            facilityCards: [
+                              ...(prev.facilityCards ?? []),
+                              { label: 'New Facility' },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    {(draft.facilityCards ?? []).map((fac, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input
+                          maxLength={80}
+                          value={fac.label}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              facilityCards: (prev.facilityCards ?? []).map((item, i) =>
+                                i === idx ? { label: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        {(draft.facilityCards ?? []).length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                facilityCards: (prev.facilityCards ?? []).filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="p-2 text-red-600 hover:text-red-700"
+                            title="Remove"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'IMAGES' && (
+              <div className="space-y-5">
+                {/* Hero & About Images */}
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    Hero &amp; About Images
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-slate-700">Hero Banner Image</label>
+                    <Input
+                      placeholder="Image URL or upload below"
+                      value={draft.heroImage ?? ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({ ...prev, heroImage: e.target.value }))
+                      }
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await readFileAsDataUrl(file);
+                        updateDraft((prev) => ({ ...prev, heroImage: dataUrl }));
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1.5 pt-2">
+                    <label className="text-xs font-medium text-slate-700">About Section Image</label>
+                    <Input
+                      placeholder="Image URL or upload below"
+                      value={draft.aboutImage ?? ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({ ...prev, aboutImage: e.target.value }))
+                      }
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await readFileAsDataUrl(file);
+                        updateDraft((prev) => ({ ...prev, aboutImage: dataUrl }));
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Gallery Images */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Gallery Cards ({(draft.galleryImages ?? []).length}/20)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Add, edit, or upload photos for the Campus Gallery.
+                      </p>
+                    </div>
+                    {(draft.galleryImages ?? []).length < 20 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            galleryImages: [
+                              ...(prev.galleryImages ?? []),
+                              {
+                                src: '/src/assets/images/hostel_room_interior_1797325656389.jpg',
+                                title: 'New Photo',
+                                category: 'Campus',
+                              },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-3">
+                    {(draft.galleryImages ?? []).map((img, idx) => (
+                      <div
+                        key={idx}
+                        className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-700">
+                            Gallery Card #{idx + 1}
+                          </span>
+                          {(draft.galleryImages ?? []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  galleryImages: (prev.galleryImages ?? []).filter(
+                                    (_, i) => i !== idx
+                                  ),
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                        <Input
+                          placeholder="Photo Title"
+                          value={img.title}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, title: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="Category (e.g. Campus, Rooms)"
+                          value={img.category}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, category: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="Image URL"
+                          value={img.src}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, src: e.target.value } : item
+                              ),
+                            }))
+                          }
+                        />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const dataUrl = await readFileAsDataUrl(file);
+                            updateDraft((prev) => ({
+                              ...prev,
+                              galleryImages: (prev.galleryImages ?? []).map((item, i) =>
+                                i === idx ? { ...item, src: dataUrl } : item
+                              ),
+                            }));
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

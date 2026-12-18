@@ -61,6 +61,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@rolldown/binding-wasm32-wasi": "^1.5.1",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
