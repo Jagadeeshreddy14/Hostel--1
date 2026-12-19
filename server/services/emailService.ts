@@ -143,3 +143,31 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     messageId: result.id,
   };
 }
+
+export async function sendPaymentReceiptEmail(params: {
+  to: string;
+  residentName: string;
+  amount: number;
+  receiptNumber: string;
+  paymentMethod?: string;
+  paidAt?: Date | string;
+}): Promise<SendEmailResult> {
+  const dateStr = new Date(params.paidAt || Date.now()).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  return sendEmail({
+    to: params.to,
+    subject: `Payment Receipt #${params.receiptNumber} — Sri Srinivasa Boys Hostel`,
+    html: `<p>Hello <strong>${params.residentName}</strong>,</p>
+      <p>Thank you! Your hostel rent payment has been received.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;background:#F8F9F7;border:1px solid #E9ECE8;border-radius:8px;padding:16px;font-size:14px;">
+        <tr><td style="padding:6px 0;color:#64748b;">Receipt Number</td><td style="padding:6px 0;font-weight:700;color:#172B3A;">#${params.receiptNumber}</td></tr>
+        <tr><td style="padding:6px 0;color:#64748b;">Amount Paid</td><td style="padding:6px 0;font-weight:700;color:#059669;">₹${params.amount.toLocaleString('en-IN')}</td></tr>
+        <tr><td style="padding:6px 0;color:#64748b;">Payment Method</td><td style="padding:6px 0;color:#172B3A;">${params.paymentMethod || 'UPI / Bank'}</td></tr>
+        <tr><td style="padding:6px 0;color:#64748b;">Payment Date</td><td style="padding:6px 0;color:#172B3A;">${dateStr}</td></tr>
+      </table>
+      <p style="font-size:12px;color:#64748b;">Please keep this receipt for your records.</p>`,
+  });
+}

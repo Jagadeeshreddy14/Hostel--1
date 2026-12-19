@@ -12,7 +12,6 @@ import operationsRoutes from './routes/operations.ts';
 import userDeviceRoutes from './routes/users.ts';
 import configurationRoutes from './routes/configuration.ts';
 import publicRoutes from './routes/public.ts';
-import phonepeRoutes from './routes/phonepe.ts';
 import backupsRoutes from './routes/backups.ts';
 
 export function createApiApp() {
@@ -67,7 +66,6 @@ export function createApiApp() {
 
   app.use('/api', publicRoutes);
   app.use('/api/auth', authRoutes);
-  app.use('/api', phonepeRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api', userDeviceRoutes);
   app.use('/api', configurationRoutes);

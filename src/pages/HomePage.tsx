@@ -821,10 +821,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-[#172B3A]">
-                        Email Address
+                        Email Address *
                       </label>
                       <input
                         type="email"
+                        required
                         value={enquiryEmail}
                         onChange={(e) => setEnquiryEmail(e.target.value)}
                         placeholder="you@example.com"

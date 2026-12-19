@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.ts';
-import { sendEmail } from '../services/emailService.ts';
+import { sendEmail, sendPaymentReceiptEmail } from '../services/emailService.ts';
 import { sendMonthlyRentReminders } from '../services/rentReminderService.ts';
 import { Enquiry } from '../models/index.ts';
 import { isMongoConnected } from '../db/connection.ts';
@@ -241,7 +241,7 @@ const EnquirySchema = z.object({
     .string()
     .trim()
     .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'),
-  email: z.string().trim().email('Enter a valid email address').optional().or(z.literal('')),
+  email: z.string().trim().email('Enter a valid email address'),
   sharing: z.string().trim().max(80).optional(),
   message: z.string().trim().max(1000).optional(),
 });
@@ -344,6 +344,23 @@ router.post('/enquiries/:id/reply', requireAuth, async (req, res) => {
 
 router.post('/rent-reminders/run', requireAuth, async (_req, res) => {
   const result = await sendMonthlyRentReminders();
+  res.json({ ok: true, ...result });
+});
+
+router.post('/payments/receipt-email', requireAuth, async (req, res) => {
+  const { to, residentName, amount, receiptNumber, paymentMethod, paidAt } = req.body || {};
+  if (!to || !residentName || !amount || !receiptNumber) {
+    res.status(400).json({ error: 'to, residentName, amount, and receiptNumber are required.' });
+    return;
+  }
+  const result = await sendPaymentReceiptEmail({
+    to: String(to).trim(),
+    residentName: String(residentName).trim(),
+    amount: Number(amount),
+    receiptNumber: String(receiptNumber).trim(),
+    paymentMethod: paymentMethod ? String(paymentMethod) : undefined,
+    paidAt,
+  });
   res.json({ ok: true, ...result });
 });
 

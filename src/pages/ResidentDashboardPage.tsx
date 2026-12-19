@@ -173,9 +173,9 @@ export const ResidentDashboardPage: React.FC = () => {
                   size="sm"
                   className="min-h-[44px] sm:min-h-[36px] bg-[#1769D2] text-white hover:bg-[#1254AA] whitespace-nowrap shrink-0"
                 >
-                  <Link to="/payments?gateway=phonepe">
+                  <Link to="/payments">
                     <Smartphone className="h-4 w-4" />
-                    Pay via PhonePe
+                    Pay via UPI QR
                   </Link>
                 </Button>
                 <Button
@@ -358,9 +358,9 @@ export const ResidentDashboardPage: React.FC = () => {
                 size="sm"
                 className="min-h-[44px] sm:min-h-[36px] bg-[#1769D2] text-white hover:bg-[#1254AA] whitespace-nowrap shrink-0"
               >
-                <Link to="/payments?gateway=phonepe">
+                <Link to="/payments">
                   <Smartphone className="h-3.5 w-3.5" />
-                  Pay via PhonePe
+                  Pay via UPI QR
                 </Link>
               </Button>
               <Button

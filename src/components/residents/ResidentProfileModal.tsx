@@ -957,11 +957,11 @@ export const ResidentProfileModal: React.FC<Props> = ({
                       type="button"
                       variant="emerald"
                       size="sm"
-                      disabled={verifyKycMutation.isPending}
+                      disabled={verifyKycMutation.isPending || resident.kycStatus === 'VERIFIED'}
                       onClick={() => verifyKycMutation.mutate('VERIFIED')}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Verify KYC
+                      {resident.kycStatus === 'VERIFIED' ? 'Verified' : 'Verify KYC'}
                     </Button>
                     <Button
                       type="button"
