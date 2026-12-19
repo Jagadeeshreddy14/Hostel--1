@@ -433,3 +433,22 @@ const VacateNoticeSchema = new Schema(
 export type VacateNoticeDoc = InferSchemaType<typeof VacateNoticeSchema>;
 export const VacateNotice =
   mongoose.models.VacateNotice || mongoose.model('VacateNotice', VacateNoticeSchema);
+
+const NoticeSchema = new Schema(
+  {
+    title: { type: String, required: true, trim: true },
+    message: { type: String, required: true, trim: true },
+    category: {
+      type: String,
+      enum: ['GENERAL', 'MAINTENANCE', 'MESS', 'HOLIDAY', 'URGENT'],
+      default: 'GENERAL',
+    },
+    sendEmailBroadcast: { type: Boolean, default: false },
+    createdBy: { type: String, default: 'Admin' },
+  },
+  { timestamps: true }
+);
+
+export type NoticeDoc = InferSchemaType<typeof NoticeSchema>;
+export const Notice =
+  mongoose.models.Notice || mongoose.model('Notice', NoticeSchema);

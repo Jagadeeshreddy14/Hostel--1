@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.ts';
 import { sendEmail, sendPaymentReceiptEmail } from '../services/emailService.ts';
 import { sendMonthlyRentReminders } from '../services/rentReminderService.ts';
-import { Enquiry, VacateNotice } from '../models/index.ts';
+import { Enquiry, Notice, Resident, VacateNotice } from '../models/index.ts';
 import { isMongoConnected } from '../db/connection.ts';
 import {
   Bed,
@@ -431,6 +431,45 @@ router.patch('/vacate-notices/:id', requireAuth, async (req, res) => {
   }
 
   res.json({ ok: true, notice });
+});
+
+router.get('/notices', requireAuth, async (_req, res) => {
+  const notices = await Notice.find().sort({ createdAt: -1 }).limit(50).lean();
+  res.json({ notices });
+});
+
+router.post('/notices', requireAuth, async (req: any, res) => {
+  const { title, message, category, sendEmailBroadcast } = req.body || {};
+  if (!title || !message) {
+    res.status(400).json({ error: 'title and message are required.' });
+    return;
+  }
+
+  const notice = await Notice.create({
+    title: String(title).trim(),
+    message: String(message).trim(),
+    category: category || 'GENERAL',
+    sendEmailBroadcast: Boolean(sendEmailBroadcast),
+    createdBy: req.auth?.name || 'Admin',
+  });
+
+  if (sendEmailBroadcast) {
+    const residents = await Resident.find({ status: 'ACTIVE', email: { $ne: '' } })
+      .select('email fullName')
+      .lean();
+    for (const r of residents as Array<{ email?: string; fullName?: string }>) {
+      if (!r.email) continue;
+      await sendEmail({
+        to: r.email,
+        subject: `[Notice] ${notice.title} — Sri Srinivasa Boys Hostel`,
+        html: `<p>Hello <strong>${r.fullName || 'Resident'}</strong>,</p>
+          <p><strong>${notice.title}</strong></p>
+          <p>${notice.message}</p>`,
+      }).catch(() => undefined);
+    }
+  }
+
+  res.status(201).json({ ok: true, notice });
 });
 
 export default router;
