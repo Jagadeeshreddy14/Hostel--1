@@ -1332,27 +1332,54 @@ export const WebsiteEditorPage: React.FC = () => {
                 </div>
                 <div className="sm:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-slate-100">
                   {[
-                    { key: '1', label: 'Single Sharing Image URL' },
-                    { key: '2', label: 'Two Sharing Image URL' },
-                    { key: '3', label: 'Three Sharing Image URL' },
-                    { key: '4', label: 'Four Sharing Image URL' },
+                    { key: '1', label: 'Single Sharing Image' },
+                    { key: '2', label: 'Two Sharing Image' },
+                    { key: '3', label: 'Three Sharing Image' },
+                    { key: '4', label: 'Four Sharing Image' },
                   ].map((item) => (
-                    <div key={item.key}>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                    <div key={item.key} className="space-y-1.5">
+                      <label className="block text-xs font-medium text-slate-600">
                         {item.label}
                       </label>
-                      <input
-                        type="url"
-                        value={draft.roomImages?.[item.key] || ''}
-                        onChange={(e) =>
-                          updateDraft((prev) => ({
-                            ...prev,
-                            roomImages: { ...(prev.roomImages || {}), [item.key]: e.target.value },
-                          }))
-                        }
-                        placeholder="/src/assets/images/hostel_room_interior_1797325656389.jpg"
-                        className="h-9 w-full rounded-md border border-slate-200 px-3 text-xs"
-                      />
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="url"
+                          value={draft.roomImages?.[item.key] || ''}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              roomImages: { ...(prev.roomImages || {}), [item.key]: e.target.value },
+                            }))
+                          }
+                          placeholder="/src/assets/images/hostel_room_interior_1797325656389.jpg"
+                          className="h-9 flex-1 rounded-md border border-slate-200 px-3 text-xs"
+                        />
+                        <label className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 shrink-0">
+                          Upload
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                if (typeof reader.result === 'string') {
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    roomImages: {
+                                      ...(prev.roomImages || {}),
+                                      [item.key]: reader.result as string,
+                                    },
+                                  }));
+                                }
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                          />
+                        </label>
+                      </div>
                     </div>
                   ))}
                 </div>

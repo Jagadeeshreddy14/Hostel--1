@@ -47,7 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] shrink-0 flex-col bg-[#0B1F3A] text-white transition-transform duration-150 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-transform duration-150 lg:static lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -89,8 +89,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => handleSelect(item.id)}
                 className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#132D52] text-white border border-emerald-500/40'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white border border-transparent'
+                    ? 'bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
                 }`}
               >
                 <Icon
@@ -110,6 +110,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             Review Phase 1 architecture, packages, and setup steps before proceeding to Phase 2.
           </p>
         </div>
+            <div className="mt-auto p-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+                <div className="text-xs font-semibold text-slate-800">Need Help?</div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Contact support for any assistance.
+                </p>
+                <a
+                  href="/home#contact"
+                  className="mt-2.5 inline-flex w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Contact Support
+                </a>
+              </div>
+            </div>
       </aside>
     </>
   );

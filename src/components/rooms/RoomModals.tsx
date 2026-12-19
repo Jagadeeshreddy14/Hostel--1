@@ -428,11 +428,47 @@ export const RoomFormDialog: React.FC<RoomFormDialogProps> = ({
             </div>
             <div className="space-y-1.5">
               <Label>Photograph URL (Optional)</Label>
-              <Input
-                value={photoUrl}
-                onChange={(e) => setPhotoUrl(e.target.value)}
-                placeholder="https://..."
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  value={photoUrl}
+                  onChange={(e) => setPhotoUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="flex-1"
+                />
+                <label className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 shrink-0">
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result !== 'string') return;
+                        const img = new Image();
+                        img.onload = () => {
+                          const maxW = 1000;
+                          const scale = img.width > maxW ? maxW / img.width : 1;
+                          const canvas = document.createElement('canvas');
+                          canvas.width = Math.round(img.width * scale);
+                          canvas.height = Math.round(img.height * scale);
+                          const ctx = canvas.getContext('2d');
+                          if (ctx) {
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            setPhotoUrl(canvas.toDataURL('image/jpeg', 0.78));
+                          } else {
+                            setPhotoUrl(reader.result as string);
+                          }
+                        };
+                        img.src = reader.result;
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              </div>
             </div>
           </div>
 

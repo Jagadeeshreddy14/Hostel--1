@@ -533,9 +533,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                                 monthlyRent: room.monthlyRent,
                                 availableBeds: room.availableBeds,
                                 totalBeds: total,
-                                imageSrc:
-                                  cfg.roomImages?.[String(total)] ||
-                                  '/src/assets/images/hostel_room_interior_1797325656389.jpg',
+                                imageSrc: roomPhoto,
                               });
                             }}
                             className="inline-flex h-9 items-center justify-center rounded-md border border-[#E9ECE8] px-3 text-xs font-semibold text-[#172B3A] hover:bg-[#F8F9F7]"

@@ -166,23 +166,22 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Executive Header & Quick Actions */}
-      <Card>
-        <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#5E6C84]">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#082B59]">
-                  <Building2 className="h-3.5 w-3.5 text-[#1769D2]" />
-                  {user?.hostelName || 'Sri Srinivasa Boys Hostel'}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{user?.hostelLocation || 'Dilsukhnagar, Hyderabad'}</span>
-                <span aria-hidden="true">·</span>
-                <span className="font-semibold text-[#16A36A] tabular-nums">
-                  {occupancyPct}% Occupied
-                </span>
-              </div>
+      {/* Clean Minimal Executive Header */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#082B59]">
+                <Building2 className="h-3.5 w-3.5 text-indigo-600" />
+                {user?.hostelName || 'Sri Srinivasa Boys Hostel'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{user?.hostelLocation || 'Dilsukhnagar, Hyderabad'}</span>
+              <span aria-hidden="true">·</span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 tabular-nums">
+                {occupancyPct}% Occupied
+              </span>
+            </div>
               <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#082B59]">
                 Operations &amp; Revenue Command Center
               </h2>
@@ -242,8 +241,7 @@ export const AdminDashboardPage: React.FC = () => {
               )}
             </div>
           </div>
-        </CardContent>
-      </Card>
+      </div>
 
       {isEmptyDatabase && (
         <Card className="border-[#1769D2]/30 bg-[#F5F7FB] p-5">
