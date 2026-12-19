@@ -1909,4 +1909,74 @@ router.post(
   }
 );
 
+router.post(
+  '/rooms/bulk',
+  requireDatabase,
+  requireAuth,
+  requirePermissions('rooms:write'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const items = Array.isArray(req.body?.rooms) ? req.body.rooms : [];
+      if (items.length === 0 || items.length > 200) {
+        res.status(400).json({ error: 'Provide between 1 and 200 rooms to bulk upload.' });
+        return;
+      }
+
+      const hostelId = req.scopedHostelId!;
+      const organizationId = req.auth!.organizationId;
+      let createdCount = 0;
+      const errors: Array<{ roomNumber: string; error: string }> = [];
+
+      for (const item of items) {
+        const roomNumber = String(item?.roomNumber || '').trim();
+        if (!roomNumber) continue;
+        const capacity = Math.max(1, Number(item?.sharingCapacity || item?.capacity || 1));
+        const monthlyRent = Math.max(0, Number(item?.monthlyRent || 0));
+
+        try {
+          const room = await Room.create({
+            organizationId,
+            hostelId,
+            buildingId: item.buildingId || undefined,
+            floorId: item.floorId || undefined,
+            roomNumber,
+            floor: Number(item.floor || roomNumber[0] || 1) || 1,
+            roomName: item.roomName ? String(item.roomName).trim() : '',
+            roomType: item.roomType || 'SINGLE',
+            sharingType: capacity,
+            sharingCapacity: capacity,
+            capacity,
+            monthlyRent,
+            securityDeposit: Number(item.securityDeposit || 0),
+            attachedBathroom: Boolean(item.attachedBathroom),
+            ac: Boolean(item.ac),
+            balcony: Boolean(item.balcony),
+            status: 'AVAILABLE',
+          });
+
+          const bedLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+          const beds = Array.from({ length: capacity }, (_, idx) => ({
+            organizationId,
+            hostelId,
+            roomId: room._id,
+            bedNumber: `${roomNumber}-${bedLetters[idx] || idx + 1}`,
+            status: 'AVAILABLE',
+          }));
+          await Bed.insertMany(beds);
+          createdCount += 1;
+        } catch (err: unknown) {
+          errors.push({
+            roomNumber,
+            error: err instanceof Error ? err.message : 'Failed to create room',
+          });
+        }
+      }
+
+      res.status(201).json({ ok: true, createdCount, errors });
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Bulk upload failed.' });
+    }
+  }
+);
+
 export default router;

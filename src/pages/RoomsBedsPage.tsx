@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
-import { apiGet } from '../lib/apiClient';
+import { apiGet, apiSend } from '../lib/apiClient';
 import {
   listOutboxConflicts,
   listProvisionalAllocations,
@@ -403,6 +403,55 @@ export const RoomsBedsPage: React.FC = () => {
                   <Plus className="h-4 w-4" />
                   Add Room
                 </Button>
+              )}
+              {canWriteRooms && (
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-[#082B59] hover:bg-slate-50">
+                  Upload CSV
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const text = await file.text();
+                        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+                        if (lines.length < 2) {
+                          toast.error('CSV must include a header row and at least one room.');
+                          return;
+                        }
+                        const headers = lines[0].split(',').map((h) => h.trim());
+                        const rooms = lines.slice(1).map((line) => {
+                          const cols = line.split(',').map((c) => c.trim());
+                          const obj: Record<string, string> = {};
+                          headers.forEach((h, idx) => {
+                            obj[h] = cols[idx] ?? '';
+                          });
+                          return {
+                            roomNumber: obj.roomNumber,
+                            sharingCapacity: Number(obj.sharingCapacity || obj.capacity || 1),
+                            monthlyRent: Number(obj.monthlyRent || 0),
+                            roomType: obj.roomType || 'SINGLE',
+                            attachedBathroom: obj.attachedBathroom === 'true',
+                            ac: obj.ac === 'true',
+                            balcony: obj.balcony === 'true',
+                          };
+                        });
+                        const data = await apiSend<{ createdCount: number }>(
+                          '/api/rooms/bulk',
+                          'POST',
+                          { rooms }
+                        );
+                        toast.success(`Uploaded ${data.createdCount} room(s) from CSV.`);
+                        queryClient.invalidateQueries();
+                      } catch (err: unknown) {
+                        toast.error(err instanceof Error ? err.message : 'CSV upload failed.');
+                      }
+                    }}
+                  />
+                </label>
               )}
             </div>
           </div>
