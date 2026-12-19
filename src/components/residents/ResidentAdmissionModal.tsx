@@ -454,9 +454,23 @@ export const ResidentAdmissionModal: React.FC<Props> = ({ open, mode, onClose })
                       type="button"
                       size="sm"
                       disabled={otpCode.length !== 6}
-                      onClick={() => {
-                        setEmailVerified(true);
-                        toast.success('Email verified!');
+                      onClick={async () => {
+                        try {
+                          const res = await fetch('/api/auth/otp/verify-register-code', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              email: form.email.trim(),
+                              otp: otpCode,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) throw new Error(data.error || 'Invalid OTP');
+                          setEmailVerified(true);
+                          toast.success('Email verified!');
+                        } catch (err: unknown) {
+                          toast.error(err instanceof Error ? err.message : 'Invalid OTP');
+                        }
                       }}
                     >
                       Confirm OTP

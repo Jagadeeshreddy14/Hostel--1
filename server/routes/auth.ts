@@ -1385,4 +1385,66 @@ router.post(
   }
 );
 
+router.post(
+  '/otp/verify-register-code',
+  authLimiter,
+  requireDatabase,
+  async (req, res) => {
+    try {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const otp = String(req.body?.otp || '').trim();
+      if (!email || !/^\d{6}$/.test(otp)) {
+        res.status(400).json({ error: 'Valid email and 6-digit OTP are required.' });
+        return;
+      }
+
+      const record = await EmailOtp.findOne({
+        email,
+        purpose: 'REGISTER',
+        consumedAt: null,
+      }).sort({ createdAt: -1 });
+
+      if (!record) {
+        res.status(400).json({ error: 'No active OTP found. Please request a new OTP.' });
+        return;
+      }
+      if (new Date() > new Date(record.expiresAt)) {
+        record.consumedAt = new Date();
+        await record.save();
+        res.status(400).json({ error: 'OTP has expired. Please request a new OTP.' });
+        return;
+      }
+      if (record.attempts >= 5) {
+        record.consumedAt = new Date();
+        await record.save();
+        res.status(429).json({ error: 'Maximum OTP attempts reached. Request a new OTP.' });
+        return;
+      }
+
+      const secret = process.env.OTP_SECRET || process.env.JWT_ACCESS_SECRET || 'hms-email-otp-secret';
+      const candidateHash = crypto
+        .createHmac('sha256', secret)
+        .update(`${email}:REGISTER:${otp}`)
+        .digest('hex');
+
+      const a = Buffer.from(record.otpHash, 'hex');
+      const b = Buffer.from(candidateHash, 'hex');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        record.attempts += 1;
+        if (record.attempts >= 5) record.consumedAt = new Date();
+        await record.save();
+        res.status(400).json({ error: 'Invalid OTP.' });
+        return;
+      }
+
+      record.consumedAt = new Date();
+      await record.save();
+      res.json({ ok: true, verified: true });
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      res.status(500).json({ error: e.message || 'Failed to verify OTP.' });
+    }
+  }
+);
+
 export default router;
