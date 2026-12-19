@@ -1060,55 +1060,6 @@ export const WebsiteEditorPage: React.FC = () => {
 
             {activeTab === 'IMAGES' && (
               <div className="space-y-5">
-                {/* Hero & About Images */}
-                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    Hero &amp; About Images
-                  </p>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Hero Banner Image</label>
-                    <Input
-                      placeholder="Image URL or upload below"
-                      value={draft.heroImage ?? ''}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, heroImage: e.target.value }))
-                      }
-                    />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const dataUrl = await readFileAsDataUrl(file);
-                        updateDraft((prev) => ({ ...prev, heroImage: dataUrl }));
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-1.5 pt-2">
-                    <label className="text-xs font-medium text-slate-700">About Section Image</label>
-                    <Input
-                      placeholder="Image URL or upload below"
-                      value={draft.aboutImage ?? ''}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, aboutImage: e.target.value }))
-                      }
-                    />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const dataUrl = await readFileAsDataUrl(file);
-                        updateDraft((prev) => ({ ...prev, aboutImage: dataUrl }));
-                      }}
-                    />
-                  </div>
-                </div>
-
                 {/* Gallery Images */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -1537,55 +1488,6 @@ export const WebsiteEditorPage: React.FC = () => {
 
             {activeTab === 'IMAGES' && (
               <div className="space-y-5">
-                {/* Hero & About Images */}
-                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    Hero &amp; About Images
-                  </p>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Hero Banner Image</label>
-                    <Input
-                      placeholder="Image URL or upload below"
-                      value={draft.heroImage ?? ''}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, heroImage: e.target.value }))
-                      }
-                    />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const dataUrl = await readFileAsDataUrl(file);
-                        updateDraft((prev) => ({ ...prev, heroImage: dataUrl }));
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-1.5 pt-2">
-                    <label className="text-xs font-medium text-slate-700">About Section Image</label>
-                    <Input
-                      placeholder="Image URL or upload below"
-                      value={draft.aboutImage ?? ''}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, aboutImage: e.target.value }))
-                      }
-                    />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const dataUrl = await readFileAsDataUrl(file);
-                        updateDraft((prev) => ({ ...prev, aboutImage: dataUrl }));
-                      }}
-                    />
-                  </div>
-                </div>
-
                 {/* Gallery Images */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -1869,55 +1771,6 @@ export const WebsiteEditorPage: React.FC = () => {
 
             {activeTab === 'IMAGES' && (
               <div className="space-y-5">
-                {/* Hero & About Images */}
-                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    Hero &amp; About Images
-                  </p>
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-700">Hero Banner Image</label>
-                    <Input
-                      placeholder="Image URL or upload below"
-                      value={draft.heroImage ?? ''}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, heroImage: e.target.value }))
-                      }
-                    />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const dataUrl = await readFileAsDataUrl(file);
-                        updateDraft((prev) => ({ ...prev, heroImage: dataUrl }));
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-1.5 pt-2">
-                    <label className="text-xs font-medium text-slate-700">About Section Image</label>
-                    <Input
-                      placeholder="Image URL or upload below"
-                      value={draft.aboutImage ?? ''}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, aboutImage: e.target.value }))
-                      }
-                    />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-[#082B59] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const dataUrl = await readFileAsDataUrl(file);
-                        updateDraft((prev) => ({ ...prev, aboutImage: dataUrl }));
-                      }}
-                    />
-                  </div>
-                </div>
-
                 {/* Gallery Images */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
