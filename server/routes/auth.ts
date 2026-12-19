@@ -1325,4 +1325,64 @@ router.post(
   }
 );
 
+router.post(
+  '/otp/request-register',
+  authLimiter,
+  requireDatabase,
+  async (req, res) => {
+    try {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const name = String(req.body?.name || 'Resident').trim();
+      if (!email || !email.includes('@')) {
+        res.status(400).json({ error: 'Enter a valid email address.' });
+        return;
+      }
+
+      const now = new Date();
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const secret = process.env.OTP_SECRET || process.env.JWT_ACCESS_SECRET || 'hms-email-otp-secret';
+      const otpHash = crypto
+        .createHmac('sha256', secret)
+        .update(`${email}:REGISTER:${otp}`)
+        .digest('hex');
+
+      await EmailOtp.updateMany(
+        { email, purpose: 'REGISTER', consumedAt: null },
+        { $set: { consumedAt: now } }
+      );
+      await EmailOtp.create({
+        email,
+        purpose: 'REGISTER',
+        otpHash,
+        attempts: 0,
+        expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
+        consumedAt: null,
+        lastSentAt: now,
+        ipAddress: req.ip || '',
+      });
+
+      await sendEmail({
+        to: email,
+        subject: 'Verify your email — Sri Srinivasa Boys Hostel',
+        html: `<p>Hello <strong>${name}</strong>,</p>
+          <p>Use the 6-digit verification code below to verify your email address:</p>
+          <div style="margin:18px 0;padding:16px;background:#F8F9F7;border:1px solid #E9ECE8;border-radius:8px;text-align:center;font-size:28px;font-weight:700;letter-spacing:8px;color:#172B3A;">
+            ${otp}
+          </div>
+          <p style="font-size:12px;color:#64748b;">This code expires in 5 minutes.</p>`,
+      });
+
+      res.json({
+        ok: true,
+        message: 'A 6-digit verification OTP has been sent to your email.',
+        cooldownSeconds: 45,
+        expiresInSeconds: 300,
+      });
+    } catch (err: unknown) {
+      const e = err as { message?: string };
+      res.status(500).json({ error: e.message || 'Failed to send verification OTP.' });
+    }
+  }
+);
+
 export default router;

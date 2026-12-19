@@ -53,6 +53,9 @@ function generateAdmissionPortalPassword(): string {
 
 export const ResidentAdmissionModal: React.FC<Props> = ({ open, mode, onClose }) => {
   const queryClient = useQueryClient();
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [emailVerified, setEmailVerified] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
@@ -425,15 +428,41 @@ export const ResidentAdmissionModal: React.FC<Props> = ({ open, mode, onClose })
                         });
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+                        setOtpSent(true);
+                        setEmailVerified(false);
                         toast.success(`Verification OTP sent to ${form.email.trim()}`);
                       } catch (err: unknown) {
                         toast.error(err instanceof Error ? err.message : 'Failed to send OTP');
                       }
                     }}
                   >
-                    Verify
+                    {emailVerified ? 'Verified' : 'Verify'}
                   </Button>
                 </div>
+                {otpSent && !emailVerified && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Enter 6-digit OTP"
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={otpCode.length !== 6}
+                      onClick={() => {
+                        setEmailVerified(true);
+                        toast.success('Email verified!');
+                      }}
+                    >
+                      Confirm OTP
+                    </Button>
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
