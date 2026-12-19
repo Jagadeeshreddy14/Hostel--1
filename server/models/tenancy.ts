@@ -405,3 +405,31 @@ const EnquirySchema = new Schema(
 export type EnquiryDoc = InferSchemaType<typeof EnquirySchema>;
 export const Enquiry =
   mongoose.models.Enquiry || mongoose.model('Enquiry', EnquirySchema);
+
+const VacateNoticeSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    residentName: { type: String, required: true, trim: true },
+    residentEmail: { type: String, default: '', trim: true, lowercase: true },
+    roomNumber: { type: String, default: '', trim: true },
+    bedNumber: { type: String, default: '', trim: true },
+    noticeDate: { type: Date, default: Date.now },
+    plannedVacateDate: { type: Date, required: true },
+    extraDays: { type: Number, default: 0, min: 0 },
+    extraChargeAmount: { type: Number, default: 0, min: 0 },
+    securityDeposit: { type: Number, default: 0, min: 0 },
+    refundAmount: { type: Number, default: 0, min: 0 },
+    reason: { type: String, default: '', trim: true },
+    status: {
+      type: String,
+      enum: ['PENDING', 'APPROVED', 'SETTLED'],
+      default: 'PENDING',
+    },
+    adminRemarks: { type: String, default: '', trim: true },
+  },
+  { timestamps: true }
+);
+
+export type VacateNoticeDoc = InferSchemaType<typeof VacateNoticeSchema>;
+export const VacateNotice =
+  mongoose.models.VacateNotice || mongoose.model('VacateNotice', VacateNoticeSchema);

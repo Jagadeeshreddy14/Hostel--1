@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.ts';
 import { sendEmail, sendPaymentReceiptEmail } from '../services/emailService.ts';
 import { sendMonthlyRentReminders } from '../services/rentReminderService.ts';
-import { Enquiry } from '../models/index.ts';
+import { Enquiry, VacateNotice } from '../models/index.ts';
 import { isMongoConnected } from '../db/connection.ts';
 import {
   Bed,
@@ -362,6 +362,75 @@ router.post('/payments/receipt-email', requireAuth, async (req, res) => {
     paidAt,
   });
   res.json({ ok: true, ...result });
+});
+
+router.post('/vacate-notices', requireAuth, async (req: any, res) => {
+  const { plannedVacateDate, roomNumber, bedNumber, securityDeposit, reason } = req.body || {};
+  if (!plannedVacateDate) {
+    res.status(400).json({ error: 'plannedVacateDate is required.' });
+    return;
+  }
+
+  const noticeDate = new Date();
+  const vacateDate = new Date(plannedVacateDate);
+  const diffDays = Math.ceil((vacateDate.getTime() - noticeDate.getTime()) / (1000 * 60 * 60 * 24));
+  const shortNoticeDays = Math.max(0, 15 - diffDays);
+  const extraChargeAmount = shortNoticeDays * 250;
+  const deposit = Math.max(0, Number(securityDeposit || 0));
+  const refundAmount = Math.max(0, deposit - extraChargeAmount);
+
+  const notice = await VacateNotice.create({
+    userId: req.auth.userId,
+    residentName: req.auth.name || 'Resident',
+    residentEmail: req.auth.email || '',
+    roomNumber: roomNumber || '',
+    bedNumber: bedNumber || '',
+    noticeDate,
+    plannedVacateDate: vacateDate,
+    extraDays: shortNoticeDays,
+    extraChargeAmount,
+    securityDeposit: deposit,
+    refundAmount,
+    reason: reason || '',
+    status: 'PENDING',
+  });
+
+  res.status(201).json({ ok: true, notice });
+});
+
+router.get('/vacate-notices', requireAuth, async (req: any, res) => {
+  const isResident = req.auth.roleName === 'RESIDENT';
+  const filter = isResident ? { userId: req.auth.userId } : {};
+  const notices = await VacateNotice.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+  res.json({ notices });
+});
+
+router.patch('/vacate-notices/:id', requireAuth, async (req, res) => {
+  const { status, refundAmount, adminRemarks } = req.body || {};
+  const notice = await VacateNotice.findById(req.params.id);
+  if (!notice) {
+    res.status(404).json({ error: 'Vacate notice not found.' });
+    return;
+  }
+  if (status) notice.status = status;
+  if (refundAmount !== undefined) notice.refundAmount = Math.max(0, Number(refundAmount));
+  if (adminRemarks !== undefined) notice.adminRemarks = String(adminRemarks);
+  await notice.save();
+
+  if (notice.residentEmail) {
+    await sendEmail({
+      to: notice.residentEmail,
+      subject: `Vacate Notice ${notice.status} — Sri Srinivasa Boys Hostel`,
+      html: `<p>Hello <strong>${notice.residentName}</strong>,</p>
+        <p>Your vacate notice status is now <strong>${notice.status}</strong>.</p>
+        <p><strong>Security Deposit:</strong> ₹${notice.securityDeposit}<br/>
+        <strong>Short-Notice / Extra-Stay Charge (₹250/day):</strong> ₹${notice.extraChargeAmount}<br/>
+        <strong>Net Refund Amount:</strong> ₹${notice.refundAmount}</p>
+        ${notice.adminRemarks ? `<p><strong>Remarks:</strong> ${notice.adminRemarks}</p>` : ''}`,
+    }).catch(() => undefined);
+  }
+
+  res.json({ ok: true, notice });
 });
 
 export default router;

@@ -399,12 +399,41 @@ export const ResidentAdmissionModal: React.FC<Props> = ({ open, mode, onClose })
                 />
               </div>
               <div className="space-y-1">
-                <Label>Email Address</Label>
-                <Input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                />
+                <Label>Email Address *</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="email"
+                    required
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!form.email.includes('@')}
+                    onClick={async () => {
+                      try {
+                        const res = await fetch('/api/auth/otp/request-register', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            email: form.email.trim(),
+                            name: form.fullName.trim() || 'Resident',
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+                        toast.success(`Verification OTP sent to ${form.email.trim()}`);
+                      } catch (err: unknown) {
+                        toast.error(err instanceof Error ? err.message : 'Failed to send OTP');
+                      }
+                    }}
+                  >
+                    Verify
+                  </Button>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
