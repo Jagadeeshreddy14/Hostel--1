@@ -235,9 +235,11 @@ export const HomePage: React.FC<HomePageProps> = ({
             onClick={(e) => embeddedPreview && e.preventDefault()}
             className="inline-flex items-center gap-2.5 shrink-0"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-md bg-[#172B3A] text-[#C7A77B]">
-              <Building2 className="h-4 w-4" />
-            </span>
+            <img
+              src="/logo.jpg"
+              alt={hostelName}
+              className="h-9 w-9 rounded-md object-cover"
+            />
             <span className="text-base font-semibold tracking-tight text-[#172B3A] sm:text-lg">
               {cfg.brandShortName}
             </span>
@@ -900,9 +902,11 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
             <div>
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-md bg-white/10 text-[#C7A77B]">
-                  <Building2 className="h-4 w-4" />
-                </span>
+                <img
+                  src="/logo.jpg"
+                  alt={hostelName}
+                  className="h-8 w-8 rounded-md object-cover"
+                />
                 <span className="text-base font-semibold">{hostelName}</span>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-white/70">
