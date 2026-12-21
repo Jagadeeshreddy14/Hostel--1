@@ -233,14 +233,14 @@ export const HomePage: React.FC<HomePageProps> = ({
           <Link
             to={embeddedPreview ? '#' : '/home'}
             onClick={(e) => embeddedPreview && e.preventDefault()}
-            className="inline-flex items-center gap-2.5 shrink-0"
+            className="inline-flex min-w-0 items-center gap-2"
           >
             <img
               src="/logo.jpg"
               alt={hostelName}
-              className="h-9 w-9 rounded-md object-cover"
+              className="h-8 w-8 shrink-0 rounded-md object-cover sm:h-9 sm:w-9"
             />
-            <span className="text-base font-semibold tracking-tight text-[#172B3A] sm:text-lg">
+            <span className="truncate text-sm font-semibold tracking-tight text-[#172B3A] sm:text-lg">
               {cfg.brandShortName}
             </span>
           </Link>
@@ -260,8 +260,12 @@ export const HomePage: React.FC<HomePageProps> = ({
             ))}
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            {!embeddedPreview && <PWAInstallButton variant="outline" />}
+          <div className="flex items-center gap-2 shrink-0">
+            {!embeddedPreview && (
+              <div className="hidden sm:block">
+                <PWAInstallButton variant="outline" />
+              </div>
+            )}
             {!embeddedPreview &&
               (user ? (
                 <Button asChild size="sm" variant="outline" className="border-[#E9ECE8] text-[#172B3A]">
@@ -326,7 +330,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <section id="home" className="border-b border-[#E9ECE8] bg-white">
           <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
             <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
-              <div className="space-y-6 lg:col-span-6">
+              <div className="space-y-6 text-center lg:col-span-6 lg:text-left">
                 <div className="inline-flex items-center gap-2 border border-[#E9ECE8] bg-[#F8F9F7] px-3 py-1.5 text-xs font-medium text-[#172B3A]">
                   <MapPin className="h-3.5 w-3.5 text-[#C7A77B]" />
                   <span>{areaCity}</span>
@@ -340,7 +344,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   {cfg.heroSubtitle}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                <div className="flex flex-wrap items-center justify-center gap-3.5 pt-1 lg:justify-start">
                   <a
                     href="#rooms"
                     className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-[#172B3A] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1f3a4e]"
@@ -470,6 +474,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                       <img
                         src={roomPhoto}
                         alt={label}
+                        loading="lazy"
+                        decoding="async"
                         className="h-48 w-full object-cover"
                       />
                       <div className="flex flex-1 flex-col justify-between p-6 bg-white">
@@ -630,6 +636,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <img
                     src={img.src}
                     alt={img.title}
+                    loading="lazy"
+                    decoding="async"
                     className="h-56 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                 </div>
