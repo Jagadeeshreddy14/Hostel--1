@@ -487,7 +487,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                               ) : null}
                             </h3>
                             <span className="rounded bg-[#E9ECE8] px-2.5 py-0.5 text-xs font-medium text-[#172B3A]">
-                              {room.availableBeds} / {room.totalBeds} Beds Free
+                              {Math.max(0, room.totalBeds - room.availableBeds)} Occupied · {room.availableBeds} Free
                             </span>
                           </div>
                           <div className="mt-3 text-2xl font-bold text-[#172B3A] tabular-nums">

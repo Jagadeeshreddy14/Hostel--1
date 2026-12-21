@@ -165,26 +165,29 @@ router.get('/public/hostel-overview', async (_req, res) => {
         hostelId,
         status: { $ne: 'INACTIVE' },
       })
-        .select('roomNumber roomName roomType sharingCapacity monthlyRent totalBeds photographs attachedBathroom')
+        .select('roomNumber roomName roomType sharingType sharingCapacity monthlyRent totalBeds photographs attachedBathroom')
         .sort({ roomNumber: 1 })
         .lean(),
     ]);
 
     const uploadedRooms = await Promise.all(
       uploadedRoomDocs.map(async (r: any) => {
-        const avail = await Bed.countDocuments({
-          roomId: r._id,
-          status: { $in: [...AVAILABLE_BED_STATUSES] },
-        });
+        const [actualTotalBeds, occupiedBeds] = await Promise.all([
+          Bed.countDocuments({ roomId: r._id }),
+          Bed.countDocuments({ roomId: r._id, status: 'OCCUPIED' }),
+        ]);
+        const totalBeds = actualTotalBeds > 0 ? actualTotalBeds : Number(r.totalBeds || r.sharingType || r.sharingCapacity || 1);
+        const availableBeds = Math.max(0, totalBeds - occupiedBeds);
+        const sharingCap = Number(r.sharingType || r.sharingCapacity || totalBeds || 1);
         return {
           _id: String(r._id),
           roomNumber: r.roomNumber,
           roomName: r.roomName || '',
           roomType: r.roomType || 'THREE_SHARING',
-          sharingCapacity: Number(r.sharingCapacity || 1),
+          sharingCapacity: sharingCap,
           monthlyRent: Number(r.monthlyRent || 0),
-          totalBeds: Number(r.totalBeds || r.sharingCapacity || 1),
-          availableBeds: avail,
+          totalBeds,
+          availableBeds,
           photographs: Array.isArray(r.photographs) ? r.photographs : [],
           attachedBathroom: Boolean(r.attachedBathroom),
         };

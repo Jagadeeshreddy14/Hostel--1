@@ -56,6 +56,7 @@ export const ResidentAdmissionModal: React.FC<Props> = ({ open, mode, onClose })
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
+  const [bedSearch, setBedSearch] = useState('');
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
@@ -402,11 +403,10 @@ export const ResidentAdmissionModal: React.FC<Props> = ({ open, mode, onClose })
                 />
               </div>
               <div className="space-y-1">
-                <Label>Email Address *</Label>
+                <Label>Email Address (Optional)</Label>
                 <div className="flex items-center gap-2">
                   <Input
                     type="email"
-                    required
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     className="flex-1"
@@ -647,6 +647,13 @@ export const ResidentAdmissionModal: React.FC<Props> = ({ open, mode, onClose })
                 <Label>
                   Available Bed {mode === 'ADMISSION' ? '*' : '(Optional)'}
                 </Label>
+                <Input
+                  type="text"
+                  value={bedSearch}
+                  onChange={(e) => setBedSearch(e.target.value)}
+                  placeholder="Search room or bed (e.g. G-1, A-2)..."
+                  className="mb-2"
+                />
                 <SelectField
                   value={form.bedId}
                   onChange={(e) => handleSelectBed(e.target.value)}
@@ -654,7 +661,18 @@ export const ResidentAdmissionModal: React.FC<Props> = ({ open, mode, onClose })
                   <option value="">
                     {mode === 'ADMISSION' ? 'Select an available bed...' : 'Assign later'}
                   </option>
-                  {(bedsQuery.data?.items || []).map((b) => {
+                  {(bedsQuery.data?.items || [])
+                    .filter((b) => {
+                      const q = bedSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      const roomObj = typeof b.roomId === 'object' && b.roomId !== null ? b.roomId : null;
+                      const roomNum = roomObj?.roomNumber || '';
+                      return (
+                        b.bedNumber.toLowerCase().includes(q) ||
+                        roomNum.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((b) => {
                     const roomObj = typeof b.roomId === 'object' && b.roomId !== null ? b.roomId : null;
                     return (
                       <option key={b._id} value={b._id}>

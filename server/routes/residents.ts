@@ -704,7 +704,14 @@ router.post(
 
       const created = await runInTransaction(async (session) => {
         const count = await Resident.countDocuments({ hostelId }).session(session);
-        const residentCode = `SSBH-${String(count + 1).padStart(4, '0')}`;
+        const latestRes = (await Resident.findOne({ hostelId, residentCode: /^SSBH-\d+$/ })
+          .sort({ residentCode: -1 })
+          .select('residentCode')
+          .lean()) as { residentCode?: string } | null;
+        const nextNum = latestRes?.residentCode
+          ? Number(latestRes.residentCode.replace('SSBH-', '')) + 1
+          : count + 1;
+        const residentCode = `SSBH-${String(nextNum).padStart(4, '0')}`;
 
         let roomId: string | null = null;
         let bedId: string | null = null;
@@ -1481,7 +1488,14 @@ router.post(
         }
 
         const count = await Resident.countDocuments({ hostelId }).session(session);
-        const residentCode = `SSBH-${String(count + 1).padStart(4, '0')}`;
+        const latestRes = (await Resident.findOne({ hostelId, residentCode: /^SSBH-\d+$/ })
+          .sort({ residentCode: -1 })
+          .select('residentCode')
+          .lean()) as { residentCode?: string } | null;
+        const nextNum = latestRes?.residentCode
+          ? Number(latestRes.residentCode.replace('SSBH-', '')) + 1
+          : count + 1;
+        const residentCode = `SSBH-${String(nextNum).padStart(4, '0')}`;
 
         const resident = new Resident({
           organizationId,
