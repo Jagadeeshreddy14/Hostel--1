@@ -354,16 +354,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                   >
                     {cfg.secondaryCtaLabel || 'Contact Us'}
                   </a>
-                  {(cfg.mobileAppUrl || 'https://median.co/share/xlmwajp#apk') && (
-                    <a
-                      href={cfg.mobileAppUrl || 'https://median.co/share/xlmwajp#apk'}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-[#C7A77B] bg-white px-5 text-sm font-semibold text-[#172B3A] transition-colors hover:bg-[#F8F9F7]"
-                    >
-                      {cfg.mobileAppLabel || 'Download Mobile App'}
-                    </a>
-                  )}
+                  <a
+                    href="/Sri_Srinivasa_Boys_Hostel.apk"
+                    download="Sri_Srinivasa_Boys_Hostel.apk"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-[#C7A77B] bg-white px-5 text-sm font-semibold text-[#172B3A] transition-colors hover:bg-[#F8F9F7]"
+                  >
+                    {cfg.mobileAppLabel || 'Download Mobile App'}
+                  </a>
                 </div>
 
                 <div className="grid grid-cols-3 gap-4 border-t border-[#E9ECE8] pt-6">

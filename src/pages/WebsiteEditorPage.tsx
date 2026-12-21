@@ -137,6 +137,8 @@ export const WebsiteEditorPage: React.FC = () => {
       heroImage: draft.heroImage,
       aboutImage: draft.aboutImage,
       galleryImages: draft.galleryImages,
+      highlights: draft.highlights,
+      facilityCards: draft.facilityCards,
       facilitiesSectionTitle: draft.facilitiesSectionTitle,
       facilitiesSectionSubtitle: draft.facilitiesSectionSubtitle,
       phonePeSectionTitle: draft.phonePeSectionTitle,
