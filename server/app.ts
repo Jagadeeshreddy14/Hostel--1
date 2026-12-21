@@ -65,6 +65,24 @@ export function createApiApp() {
   });
 
   app.use('/api', publicRoutes);
+
+  app.get('/sitemap.xml', (_req, res) => {
+    const baseUrl = (
+      process.env.APP_URL || 'https://srisrinivasaboyshostel-k6s1.onrender.com'
+    ).replace(/\/$/, '');
+    const lastmod = new Date().toISOString().slice(0, 10);
+    const urls = ['/', '/home']
+      .map(
+        (path) =>
+          `  <url>\n    <loc>${baseUrl}${path}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${path === '/' ? '1.0' : '0.9'}</priority>\n  </url>`
+      )
+      .join('\n');
+
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`
+    );
+  });
   app.use('/api/auth', authRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api', userDeviceRoutes);

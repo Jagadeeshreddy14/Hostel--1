@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /
+Allow: /home
+
+Disallow: /login
+Disallow: /register
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /admin/
+Disallow: /resident/
+Disallow: /residents
+Disallow: /rooms-beds
+Disallow: /payments
+Disallow: /expenses
+Disallow: /reports
+Disallow: /website-editor
+Disallow: /enquiries
+Disallow: /api/
+
+Sitemap: https://srisrinivasaboyshostel-k6s1.onrender.com/sitemap.xml
