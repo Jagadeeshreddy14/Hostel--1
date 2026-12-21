@@ -66,10 +66,12 @@ export function createApiApp() {
 
   app.use('/api', publicRoutes);
 
-  app.get('/sitemap.xml', (_req, res) => {
-    const baseUrl = (
-      process.env.APP_URL || 'https://srisrinivasaboyshostel-k6s1.onrender.com'
-    ).replace(/\/$/, '');
+  app.get('/sitemap.xml', (req, res) => {
+    const host = req.get('host') || 'srisrinivasaboyshostel-k6s1.onrender.com';
+    const isLocal = host.includes('localhost') || host.includes('127.0.0.1');
+    const baseUrl = isLocal
+      ? 'https://srisrinivasaboyshostel-k6s1.onrender.com'
+      : `https://${host}`;
     const lastmod = new Date().toISOString().slice(0, 10);
     const urls = ['/', '/home']
       .map(
