@@ -560,7 +560,7 @@ export const AdminDashboardPage: React.FC = () => {
                     {item.mobile && (
                       <span className="ml-3 inline-flex items-center gap-2">
                         <a
-                          href={`tel:${item.mobile}`}
+                          href={`tel:${item.mobile.replace(/\D/g, '').length === 10 ? `+91${item.mobile.replace(/\D/g, '')}` : item.mobile}`}
                           className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-[#082B59] hover:bg-slate-200"
                         >
                           Call
