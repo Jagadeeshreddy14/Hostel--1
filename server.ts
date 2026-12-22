@@ -44,7 +44,8 @@ async function bootstrap() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`[HMS Server] Listening on http://0.0.0.0:${port}`);
+    //console.log(`[HMS Server] Listening on http://0.0.0.0:${port}`);
+    console.log(` Local URL: http://localhost:${port}`);
   });
 }
 

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   FileLock2,
   LogOut,
+  Phone,
   Plus,
   Search,
   ShieldCheck,
@@ -379,7 +380,16 @@ export const ResidentsPage: React.FC = () => {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums text-xs">{r.mobile}</TableCell>
+                    <TableCell className="font-mono tabular-nums text-xs">
+                      <a
+                        href={`tel:${r.mobile}`}
+                        className="inline-flex items-center gap-1.5 font-medium text-[#082B59] hover:underline"
+                        title={`Call ${r.fullName}`}
+                      >
+                        <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                        {r.mobile}
+                      </a>
+                    </TableCell>
                     <TableCell className="font-mono text-xs">
                       {r.roomId ? (
                         <span className="font-semibold text-[#082B59]">
