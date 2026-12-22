@@ -4,6 +4,7 @@ import path from 'node:path';
 import express from 'express';
 import { createApiApp } from './server/app.ts';
 import { connectMongoDB, isMongoConfigured } from './server/db/connection.ts';
+import { sendMonthlyRentReminders } from './server/services/rentReminderService.ts';
 
 async function bootstrap() {
   const port = Number(process.env.PORT || 3000);
@@ -44,8 +45,13 @@ async function bootstrap() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    //console.log(`[HMS Server] Listening on http://0.0.0.0:${port}`);
     console.log(` Local URL: http://localhost:${port}`);
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+    setInterval(() => {
+      sendMonthlyRentReminders().catch((err) => {
+        console.error('[Rent Reminder Automation Error]', err);
+      });
+    }, ONE_DAY_MS);
   });
 }
 

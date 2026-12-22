@@ -31,7 +31,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiGet } from '../lib/apiClient';
+import { apiGet, apiSend } from '../lib/apiClient';
 import { formatDateShort, formatINR } from '../lib/utils';
 import type {
   DashboardSummaryResponse,
@@ -516,9 +516,29 @@ export const AdminDashboardPage: React.FC = () => {
               Active residents whose monthly rent due date falls within the next 5 days
             </CardDescription>
           </div>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/payments">View Payments</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={async () => {
+                try {
+                  const res = await apiSend<{ checked: number; sent: number }>(
+                    '/api/rent-reminders/run',
+                    'POST',
+                    {}
+                  );
+                  alert(`Checked ${res.checked} resident(s), sent ${res.sent} reminder email(s).`);
+                } catch (err: unknown) {
+                  alert(err instanceof Error ? err.message : 'Failed to send reminders');
+                }
+              }}
+            >
+              Send Email Reminders
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/payments">View Payments</Link>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {(upcomingDuesQuery.data?.upcoming ?? []).length === 0 ? (
@@ -538,12 +558,22 @@ export const AdminDashboardPage: React.FC = () => {
                       <span className="ml-2 text-xs text-slate-400">{item.residentCode}</span>
                     )}
                     {item.mobile && (
-                      <a
-                        href={`tel:${item.mobile}`}
-                        className="ml-3 text-xs font-medium text-emerald-700 hover:underline"
-                      >
-                        {item.mobile}
-                      </a>
+                      <span className="ml-3 inline-flex items-center gap-2">
+                        <a
+                          href={`tel:${item.mobile}`}
+                          className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-[#082B59] hover:bg-slate-200"
+                        >
+                          Call
+                        </a>
+                        <a
+                          href={`https://wa.me/${item.mobile.replace(/\D/g, '').length === 10 ? `91${item.mobile.replace(/\D/g, '')}` : item.mobile.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${item.fullName}, your hostel rent of ₹${item.monthlyRent} is due ${item.daysLeft === 0 ? 'today' : `in ${item.daysLeft} day(s)`}.`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                        >
+                          WhatsApp
+                        </a>
+                      </span>
                     )}
                   </div>
                   <div className="flex items-center gap-3">
