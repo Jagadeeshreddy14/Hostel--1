@@ -7,7 +7,7 @@ const SessionSchema = new Schema(
     hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
     deviceId: { type: String, required: true, trim: true, index: true },
     refreshTokenHash: { type: String, required: true, index: true },
-    expiresAt: { type: Date, required: true, index: true },
+    expiresAt: { type: Date, required: true },
     revokedAt: { type: Date, default: null, index: true },
     userAgent: { type: String, default: '', maxlength: 300 },
     ipAddress: { type: String, default: '', maxlength: 64 },

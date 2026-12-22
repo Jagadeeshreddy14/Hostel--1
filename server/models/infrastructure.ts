@@ -110,9 +110,9 @@ const AllocationSchema = new Schema(
   {
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
     hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
-    residentId: { type: Schema.Types.ObjectId, ref: 'Resident', required: true, index: true },
+    residentId: { type: Schema.Types.ObjectId, ref: 'Resident', required: true },
     roomId: { type: Schema.Types.ObjectId, ref: 'Room', required: true, index: true },
-    bedId: { type: Schema.Types.ObjectId, ref: 'Bed', required: true, index: true },
+    bedId: { type: Schema.Types.ObjectId, ref: 'Bed', required: true },
     allocatedAt: { type: Date, required: true, default: Date.now },
     allocationDate: { type: Date, required: true, default: Date.now },
     vacatedAt: { type: Date, default: null },
@@ -170,7 +170,7 @@ const BedTransferSchema = new Schema(
   {
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
     hostelId: { type: Schema.Types.ObjectId, ref: 'Hostel', required: true, index: true },
-    residentId: { type: Schema.Types.ObjectId, ref: 'Resident', required: true, index: true },
+    residentId: { type: Schema.Types.ObjectId, ref: 'Resident', required: true },
     fromBedId: { type: Schema.Types.ObjectId, ref: 'Bed', required: true },
     toBedId: { type: Schema.Types.ObjectId, ref: 'Bed', required: true },
     fromRoomId: { type: Schema.Types.ObjectId, ref: 'Room', required: true },
