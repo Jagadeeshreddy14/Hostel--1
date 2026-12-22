@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../middleware/auth.ts';
+import { requireAuth, requireRoles } from '../middleware/auth.ts';
 import { sendEmail, sendPaymentReceiptEmail } from '../services/emailService.ts';
 import { sendMonthlyRentReminders } from '../services/rentReminderService.ts';
 import { Enquiry, Notice, Resident, VacateNotice } from '../models/index.ts';
@@ -307,12 +307,20 @@ router.post('/public/enquiry', async (req, res) => {
   });
 });
 
-router.get('/enquiries', requireAuth, async (_req, res) => {
+const ADMIN_STAFF_ROLES = [
+  'SUPER_ADMIN',
+  'HOSTEL_OWNER',
+  'HOSTEL_ADMIN',
+  'RECEPTIONIST',
+  'ACCOUNTANT',
+] as const;
+
+router.get('/enquiries', requireAuth, requireRoles(...ADMIN_STAFF_ROLES), async (_req, res) => {
   const list = await Enquiry.find().sort({ createdAt: -1 }).limit(100).lean();
   res.json({ enquiries: list });
 });
 
-router.post('/enquiries/:id/reply', requireAuth, async (req, res) => {
+router.post('/enquiries/:id/reply', requireAuth, requireRoles(...ADMIN_STAFF_ROLES), async (req, res) => {
   const replyText = typeof req.body?.reply === 'string' ? req.body.reply.trim() : '';
   if (!replyText) {
     res.status(400).json({ error: 'Reply message is required.' });
@@ -345,12 +353,12 @@ router.post('/enquiries/:id/reply', requireAuth, async (req, res) => {
   res.json({ ok: true, enquiry });
 });
 
-router.post('/rent-reminders/run', requireAuth, async (_req, res) => {
+router.post('/rent-reminders/run', requireAuth, requireRoles(...ADMIN_STAFF_ROLES), async (_req, res) => {
   const result = await sendMonthlyRentReminders();
   res.json({ ok: true, ...result });
 });
 
-router.post('/payments/receipt-email', requireAuth, async (req, res) => {
+router.post('/payments/receipt-email', requireAuth, requireRoles(...ADMIN_STAFF_ROLES), async (req, res) => {
   const { to, residentName, amount, receiptNumber, paymentMethod, paidAt } = req.body || {};
   if (!to || !residentName || !amount || !receiptNumber) {
     res.status(400).json({ error: 'to, residentName, amount, and receiptNumber are required.' });
@@ -441,7 +449,7 @@ router.get('/notices', requireAuth, async (_req, res) => {
   res.json({ notices });
 });
 
-router.post('/notices', requireAuth, async (req: any, res) => {
+router.post('/notices', requireAuth, requireRoles(...ADMIN_STAFF_ROLES), async (req: any, res) => {
   const { title, message, category, sendEmailBroadcast } = req.body || {};
   if (!title || !message) {
     res.status(400).json({ error: 'title and message are required.' });
