@@ -566,7 +566,7 @@ export const AdminDashboardPage: React.FC = () => {
                           Call
                         </a>
                         <a
-                          href={`https://wa.me/${item.mobile.replace(/\D/g, '').length === 10 ? `91${item.mobile.replace(/\D/g, '')}` : item.mobile.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${item.fullName}, your hostel rent of ₹${item.monthlyRent} is due ${item.daysLeft === 0 ? 'today' : `in ${item.daysLeft} day(s)`}.`)}`}
+                          href={`https://wa.me/${item.mobile.replace(/\D/g, '').length === 10 ? `91${item.mobile.replace(/\D/g, '')}` : item.mobile.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${item.fullName}, this is a gentle reminder from Sri Srinivasa Boys Hostel. Your monthly rent of ₹${item.monthlyRent} is due ${item.daysLeft === 0 ? 'today' : `in ${item.daysLeft} day(s)`}. Please pay on time. Thank you!`)}`}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"

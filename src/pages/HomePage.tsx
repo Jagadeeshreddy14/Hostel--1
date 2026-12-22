@@ -753,6 +753,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <ExternalLink className="h-3 w-3" />
                   </a>
                   <a
+                    href={`tel:${contactNumber.replace(/\D/g, '').length === 10 ? `+91${contactNumber.replace(/\D/g, '')}` : contactNumber}`}
+                    className="inline-flex h-10 items-center gap-2 rounded-md border border-[#E9ECE8] bg-white px-4 text-xs font-semibold text-[#172B3A] hover:bg-[#F8F9F7]"
+                  >
+                    <Phone className="h-3.5 w-3.5 text-[#C7A77B]" />
+                    Call Us
+                  </a>
+                  <a
                     href={`https://wa.me/${whatsappDigits}`}
                     target="_blank"
                     rel="noreferrer"
