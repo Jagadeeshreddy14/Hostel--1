@@ -483,4 +483,51 @@ router.post('/notices', requireAuth, requireRoles(...ADMIN_STAFF_ROLES), async (
   res.status(201).json({ ok: true, notice });
 });
 
+router.get('/dues/upcoming', requireAuth, requireRoles(...ADMIN_STAFF_ROLES), async (_req, res) => {
+  const now = new Date();
+  const residents = await Resident.find({
+    status: 'ACTIVE',
+    monthlyRent: { $gt: 0 },
+  })
+    .select('fullName mobile email monthlyRent joiningDate moveInDate residentCode')
+    .lean();
+
+  const upcoming = (residents as Array<{
+    _id: unknown;
+    fullName?: string;
+    mobile?: string;
+    email?: string;
+    monthlyRent?: number;
+    joiningDate?: Date;
+    moveInDate?: Date;
+    residentCode?: string;
+  }>)
+    .map((r) => {
+      const refDate = new Date(r.joiningDate || r.moveInDate || now);
+      const dueDay = refDate.getDate();
+      const candidate = new Date(now.getFullYear(), now.getMonth(), dueDay);
+      if (candidate < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+        candidate.setMonth(candidate.getMonth() + 1);
+      }
+      const diffDays = Math.ceil(
+        (candidate.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+          (1000 * 60 * 60 * 24)
+      );
+      return {
+        _id: String(r._id),
+        residentCode: r.residentCode || '',
+        fullName: r.fullName || 'Resident',
+        mobile: r.mobile || '',
+        email: r.email || '',
+        monthlyRent: r.monthlyRent || 0,
+        dueDate: candidate.toISOString(),
+        daysLeft: diffDays,
+      };
+    })
+    .filter((item) => item.daysLeft >= 0 && item.daysLeft <= 5)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+
+  res.json({ upcoming });
+});
+
 export default router;

@@ -68,6 +68,22 @@ export const AdminDashboardPage: React.FC = () => {
     queryFn: () => apiGet<IncomeResponse>('/api/dashboard/income'),
   });
 
+  const upcomingDuesQuery = useQuery({
+    queryKey: ['dashboard-upcoming-dues'],
+    queryFn: () =>
+      apiGet<{
+        upcoming: Array<{
+          _id: string;
+          residentCode: string;
+          fullName: string;
+          mobile: string;
+          monthlyRent: number;
+          dueDate: string;
+          daysLeft: number;
+        }>;
+      }>('/api/dues/upcoming'),
+  });
+
   if (summaryQuery.isError) {
     return (
       <Card className="p-6 border-red-200 bg-red-50/40">
@@ -487,6 +503,60 @@ export const AdminDashboardPage: React.FC = () => {
                 />
               </AreaChart>
             </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Next 5 Days Rent Dues */}
+      <Card>
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-base text-[#082B59]">Next 5 Days Rent Dues</CardTitle>
+            <CardDescription>
+              Active residents whose monthly rent due date falls within the next 5 days
+            </CardDescription>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/payments">View Payments</Link>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {(upcomingDuesQuery.data?.upcoming ?? []).length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-500">
+              No rent dues in the next 5 days.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {(upcomingDuesQuery.data?.upcoming ?? []).map((item) => (
+                <div
+                  key={item._id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                >
+                  <div>
+                    <span className="font-semibold text-[#082B59]">{item.fullName}</span>
+                    {item.residentCode && (
+                      <span className="ml-2 text-xs text-slate-400">{item.residentCode}</span>
+                    )}
+                    {item.mobile && (
+                      <a
+                        href={`tel:${item.mobile}`}
+                        className="ml-3 text-xs font-medium text-emerald-700 hover:underline"
+                      >
+                        {item.mobile}
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-[#082B59] tabular-nums">
+                      {formatINR(item.monthlyRent)}
+                    </span>
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                      {item.daysLeft === 0 ? 'Due Today' : `In ${item.daysLeft}d`}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </CardContent>
       </Card>
